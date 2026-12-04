@@ -4,8 +4,8 @@
 
 ## [0.3.0] - Unreleased
 
-Package version `0.3.0` implements HDP protocol version `0.2`; they are separate numbers because
-`0.3.0` tracks the software package release and `0.2` identifies token and verification behavior.
+Package version `0.3.0` implements HDP protocol version `0.2` as described in
+[draft-helixar-hdp-agentic-delegation-04](https://datatracker.ietf.org/doc/draft-helixar-hdp-agentic-delegation/04/); they are separate numbers because `0.3.0` tracks the software package release and `0.2` identifies token and verification behavior.
 
 ### Added
 
@@ -20,10 +20,10 @@ Package version `0.3.0` implements HDP protocol version `0.2`; they are separate
 
 ### Changed
 
-- For existing `0.1` users, step 0 now requires canonical unpadded base64url signatures (R24).
-- Unregistered algorithms reach step 2 regardless of signature length (R34).
+- Step 0 now rejects a root or hop signature that is not canonical unpadded base64url, for both protocol versions (draft -04 Section 5).
+- A token naming an unregistered algorithm now fails at step 2 whatever its signature length; previously a non-86-character signature failed at step 0.
 - Successful verification results include `algorithmClass`.
-- Issuance of `0.2` is opt-in; the default remains Ed25519 and protocol version `0.1` (S17).
+- Issuance of `0.2` is opt-in; the default remains Ed25519 and protocol version `0.1`.
 - Framework adapters and `hdp-physical` are unchanged in this release, as described in [the migration guide](docs/pq-migration.md).
 
 ### Rollback
