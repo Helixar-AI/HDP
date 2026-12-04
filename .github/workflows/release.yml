@@ -5,6 +5,7 @@ on:
     tags:
       - 'v*'
       - 'python/v*'
+      - 'python/hdp-core/v*'
       - 'python/hdp-grok/v*'
       - 'python/hdp-langchain/v*'
       - 'python/hdp-autogen/v*'
@@ -606,6 +607,89 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: hdp-crewai-dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+
+  test-hdp-core-py:
+    name: Test hdp-core-py (Python ${{ matrix.python-version }})
+    if: startsWith(github.ref, 'refs/tags/python/hdp-core/v')
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: pip install -e "packages/hdp-core-py[dev]"
+
+      - name: Run tests
+        run: pytest -q packages/hdp-core-py
+
+  vet-hdp-core-py:
+    name: Build & Vet hdp-core-py (ReleaseGuard)
+    if: startsWith(github.ref, 'refs/tags/python/hdp-core/v')
+    needs: test-hdp-core-py
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build tools
+        run: pip install build==1.6.1
+
+      - name: Build distribution
+        working-directory: packages/hdp-core-py
+        run: python -m build --sdist --wheel
+
+      - name: Vet artifacts with ReleaseGuard
+        uses: Helixar-AI/ReleaseGuard@94c067008f3ad516d4b61a6e7163d9d5518a4548
+        with:
+          path: packages/hdp-core-py/dist
+          config: packages/hdp-core-py/.releaseguard.yml
+          sbom: 'true'
+          fix: 'true'
+          format: sarif
+          artifact-name: releaseguard-evidence-hdp-core-py
+
+      - name: Upload vetted distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: hdp-core-py-dist
+          path: packages/hdp-core-py/dist/
+          retention-days: 1
+
+  publish-hdp-core-py:
+    name: Publish hdp-core-py to PyPI
+    if: startsWith(github.ref, 'refs/tags/python/hdp-core/v')
+    needs: vet-hdp-core-py
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: pypi
+      url: https://pypi.org/project/hdp-core-py/
+    steps:
+      - name: Download vetted distribution
+        uses: actions/download-artifact@v4
+        with:
+          name: hdp-core-py-dist
           path: dist/
 
       - name: Publish to PyPI
