@@ -46,7 +46,9 @@ export async function verifyRoot(
     if (key.alg === 'Ed25519') {
       return await ed.verifyAsync(sigBytes, msgBytes, key.publicKey, { zip215: false })
     }
-    return compositeVerify(key.alg as CompositeAlg, key.publicKey, msgBytes, 'hdp/0.2/root', sigBytes)
+    return compositeVerify(key.alg as CompositeAlg, key.publicKey, msgBytes, 'hdp/0.2/root', sigBytes, {
+      requireLowS: true,
+    })
   } catch {
     return false
   }
@@ -70,7 +72,9 @@ export async function verifyHop(
     if (key.alg === 'Ed25519') {
       return await ed.verifyAsync(sigBytes, msgBytes, key.publicKey, { zip215: false })
     }
-    return compositeVerify(key.alg as CompositeAlg, key.publicKey, msgBytes, 'hdp/0.2/hop', sigBytes)
+    return compositeVerify(key.alg as CompositeAlg, key.publicKey, msgBytes, 'hdp/0.2/hop', sigBytes, {
+      requireLowS: true,
+    })
   } catch {
     return false
   }

@@ -53,7 +53,7 @@ export const ALGORITHMS: Readonly<Record<HdpAlg, AlgInfo>> = {
     tradSigEncoding: 'der',
     publicKeyLength: 2689,
     sigLength: { min: 4635, max: 4731 },
-    implemented: false,
+    implemented: true,
   },
 }
 
