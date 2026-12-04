@@ -234,6 +234,41 @@ describe('composite signatures', () => {
     expect(keyPair.publicKey).toHaveLength(32)
   })
 
+  it('generateKeyPair serializes ML-DSA-65-Ed25519 keys in component order and round-trips', async () => {
+    const keyPair = await generateKeyPair('ML-DSA-65-Ed25519')
+    expect(keyPair.alg).toBe('ML-DSA-65-Ed25519')
+    expect(keyPair.privateKey).toHaveLength(64)
+    expect(keyPair.publicKey).toHaveLength(1984)
+
+    const mldsaSeed = keyPair.privateKey.subarray(0, 32)
+    const edSecretKey = keyPair.privateKey.subarray(32)
+    expect(mldsaSeed).toHaveLength(32)
+    expect(edSecretKey).toHaveLength(32)
+
+    const mldsaPublicKey = ml_dsa65.keygen(mldsaSeed).publicKey
+    const edPublicKey = ed.getPublicKey(edSecretKey)
+    const expectedPublicKey = new Uint8Array(mldsaPublicKey.length + edPublicKey.length)
+    expectedPublicKey.set(mldsaPublicKey)
+    expectedPublicKey.set(edPublicKey, mldsaPublicKey.length)
+    expect(keyPair.publicKey).toEqual(expectedPublicKey)
+
+    const signature = compositeSign(
+      'ML-DSA-65-Ed25519',
+      keyPair.privateKey,
+      message,
+      'hdp/0.2/root',
+    )
+    expect(
+      compositeVerify(
+        'ML-DSA-65-Ed25519',
+        keyPair.publicKey,
+        message,
+        'hdp/0.2/root',
+        signature,
+      ),
+    ).toBe(true)
+  })
+
   it('ML-DSA-87-ES384 signing is not implemented and verification returns false', () => {
     expect(() => compositeSign('ML-DSA-87-ES384', new Uint8Array(), message, '')).toThrow(
       'not implemented',
