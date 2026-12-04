@@ -103,7 +103,7 @@ describe('draft -03 integrity verification', () => {
   })
 
   it('verifies the unmodified shared Section 3 input vector', async () => {
-    expect(await verifyToken(section3Token, { publicKey: section3PublicKey })).toEqual({ valid: true })
+    expect(await verifyToken(section3Token, { publicKey: section3PublicKey })).toEqual({ valid: true, algorithmClass: 'classical' })
   })
 
   it('validates custom id_type values against the Section 3 line-terminator matrix', async () => {
@@ -155,6 +155,7 @@ describe('draft -03 integrity verification', () => {
     if (verification.valid) throw new Error('duplicate JSON input unexpectedly verified')
     expect(verification.error.message).toContain("duplicate JSON object member name 'hdp'")
     expect(report).toEqual({
+      signatureAlgorithm: null,
       integrity: {
         status: 'invalid',
         failedStep: 0,
@@ -167,13 +168,13 @@ describe('draft -03 integrity verification', () => {
     })
 
     // Parsing first discards the duplicate and reproduces the bypass this check prevents.
-    expect(await verifyToken(JSON.parse(duplicateJson), { publicKey })).toEqual({ valid: true })
+    expect(await verifyToken(JSON.parse(duplicateJson), { publicKey })).toEqual({ valid: true, algorithmClass: 'classical' })
   })
 
   it('verifies a unique serialized token and maps JSON parse errors to step 0', async () => {
     const { token, publicKey } = await fixture()
 
-    expect(await verifyToken(JSON.stringify(token), { publicKey })).toEqual({ valid: true })
+    expect(await verifyToken(JSON.stringify(token), { publicKey })).toEqual({ valid: true, algorithmClass: 'classical' })
 
     const malformedJson = `${JSON.stringify(token).slice(0, -1)},`
     const verification = await verifyToken(malformedJson, { publicKey })
@@ -274,8 +275,8 @@ describe('draft -03 integrity verification', () => {
     vi.spyOn(Date, 'now').mockReturnValue(Number.MAX_SAFE_INTEGER)
     const futureResult = await verifyToken(token, { publicKey })
 
-    expect(issuedResult).toEqual({ valid: true })
-    expect(futureResult).toEqual({ valid: true })
+    expect(issuedResult).toEqual({ valid: true, algorithmClass: 'classical' })
+    expect(futureResult).toEqual({ valid: true, algorithmClass: 'classical' })
     expect(futureResult).toEqual(issuedResult)
   })
 
@@ -294,7 +295,7 @@ describe('draft -03 integrity verification', () => {
     const report = await auditToken(second, { publicKey })
 
     expect(expiring.header.expires_at).toBe(1_100)
-    expect(verification).toEqual({ valid: true })
+    expect(verification).toEqual({ valid: true, algorithmClass: 'classical' })
     expect(report.recordingPeriod).toEqual({ status: 'recorded_after_period', hopSeqs: [1, 2] })
   })
 
@@ -303,7 +304,7 @@ describe('draft -03 integrity verification', () => {
     const verification = await verifyToken(token, { publicKey })
     const report = await auditToken(token, { publicKey, sessionId: 'another-session' })
 
-    expect(verification).toEqual({ valid: true })
+    expect(verification).toEqual({ valid: true, algorithmClass: 'classical' })
     expect(report.session).toEqual({ status: 'mismatch' })
   })
 
@@ -344,6 +345,7 @@ describe('draft -03 integrity verification', () => {
     const report = await auditToken({ malformed: true }, { sessionId: 'session' })
 
     expect(report).toEqual({
+      signatureAlgorithm: null,
       integrity: { status: 'invalid', failedStep: 0, error: expect.objectContaining({ code: 'SCHEMA_INVALID' }) },
       recordingPeriod: { status: 'not_checked' },
       session: { status: 'not_checked' },
@@ -355,8 +357,9 @@ describe('draft -03 integrity verification', () => {
   it('reports a hand-pinned successful verification and audit shape', async () => {
     const { token, publicKey } = await fixture()
 
-    expect(await verifyToken(token, { publicKey })).toEqual({ valid: true })
+    expect(await verifyToken(token, { publicKey })).toEqual({ valid: true, algorithmClass: 'classical' })
     expect(await auditToken(token, { publicKey, sessionId: 'draft-03-session' })).toEqual({
+      signatureAlgorithm: { alg: 'Ed25519', class: 'classical' },
       integrity: { status: 'valid' },
       recordingPeriod: { status: 'within_period' },
       session: { status: 'match' },

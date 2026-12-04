@@ -23,8 +23,8 @@ describe('Superseding records (Section 6)', () => {
     expect(superseding.header.parent_token_id).toBe(original.header.token_id)
     expect(superseding.scope.intent).toBe('continued task')
     expect(superseding.chain).toEqual([])
-    expect(await verifyToken(original, { publicKey })).toEqual({ valid: true })
-    expect(await verifyToken(superseding, { publicKey })).toEqual({ valid: true })
+    expect(await verifyToken(original, { publicKey })).toEqual({ valid: true, algorithmClass: 'classical' })
+    expect(await verifyToken(superseding, { publicKey })).toEqual({ valid: true, algorithmClass: 'classical' })
     expect((await auditToken(superseding, { publicKey })).linkedRecords).toEqual({
       status: 'linked', parentTokenId: original.header.token_id, relationship: 'unknown',
     })

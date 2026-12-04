@@ -73,7 +73,7 @@ describe('Offline Verification (HDP architectural guarantee)', () => {
       publicKey,
     })
 
-    expect(result).toEqual({ valid: true })
+    expect(result).toEqual({ valid: true, algorithmClass: 'classical' })
 
     // Structural guarantees confirmed:
     // - Root signature verified cryptographically (no registry lookup)

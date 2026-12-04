@@ -17,7 +17,7 @@ describe('verifyPrincipalChain joint-approval audit', () => {
     const result = await verifyPrincipalChain([{ token, publicKey }])
     expect(result.valid).toBe(true)
     expect(result.relationship).toBe('unknown')
-    expect(result.results).toEqual([{ valid: true }])
+    expect(result.results).toEqual([{ valid: true, algorithmClass: 'classical' }])
   })
 
   it('reports joint approval only when trusted relationship context is supplied', async () => {
@@ -48,7 +48,7 @@ describe('verifyPrincipalChain joint-approval audit', () => {
     expect(unclassified.relationship).toBe('unknown')
     expect(classified.valid).toBe(true)
     expect(classified.relationship).toBe('joint_approval')
-    expect(classified.results).toEqual([{ valid: true }, { valid: true }])
+    expect(classified.results).toEqual([{ valid: true, algorithmClass: 'classical' }, { valid: true, algorithmClass: 'classical' }])
     expect(t2.header.parent_token_id).toBe(t1.header.token_id)
   })
 
@@ -123,7 +123,7 @@ describe('verifyPrincipalChain joint-approval audit', () => {
     ])
     vi.restoreAllMocks()
     expect(result.valid).toBe(true)
-    expect(result.results).toEqual([{ valid: true }, { valid: true }])
+    expect(result.results).toEqual([{ valid: true, algorithmClass: 'classical' }, { valid: true, algorithmClass: 'classical' }])
   })
 
   it('reports a shared-session mismatch without changing token integrity results', async () => {
@@ -148,7 +148,7 @@ describe('verifyPrincipalChain joint-approval audit', () => {
     expect(result.valid).toBe(false)
     expect(result.failedAt).toBe(1)
     expect(result.error?.code).toBe('SESSION_MISMATCH')
-    expect(result.results).toEqual([{ valid: true }, { valid: true }])
+    expect(result.results).toEqual([{ valid: true, algorithmClass: 'classical' }, { valid: true, algorithmClass: 'classical' }])
   })
 
   it('returns an audit failure for an empty chain', async () => {
