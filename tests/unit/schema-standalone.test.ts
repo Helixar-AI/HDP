@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The token schema validator is generated at build time
 // (scripts/build-validator.mjs) and committed. This test fails when the
 // committed file no longer matches what the generator produces from the

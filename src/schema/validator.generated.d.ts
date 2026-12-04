@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Type declaration for the generated validator (scripts/build-validator.mjs).
 // Hand-written: Ajv's standalone output is plain JavaScript without types.
 

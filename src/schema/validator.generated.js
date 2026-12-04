@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // GENERATED FILE. Do not edit by hand.
 // Source: src/schema/token.schema.json (sha256 e6a7033930ed57447d4bd5bfa064dfaa60a6e9460dfbfd3209649567f0721bd0)
 // Generator: scripts/build-validator.mjs (Ajv standalone code).

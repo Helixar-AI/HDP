@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Strict runtimes (Cloudflare Workers, browser extensions, pages with a strict
 // Content-Security-Policy) refuse to compile code from strings. Node's
 // --disallow-code-generation-from-strings flag applies the same restriction,
