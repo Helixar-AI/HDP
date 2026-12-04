@@ -1,6 +1,8 @@
 import * as ed from '@noble/ed25519'
 import { sha512 } from '@noble/hashes/sha2.js'
 import { canonicalizeFields } from './canonical.js'
+import { ALGORITHMS, type CompositeAlg, type HdpAlg } from './algorithms.js'
+import { compositeSign } from './composite.js'
 import { validateToken } from '../schema/validator.js'
 import { HdpSchemaError } from '../types/errors.js'
 import type { HdpSignature, UnsignedToken } from '../types/token.js'
@@ -12,11 +14,16 @@ ed.hashes.sha512 = sha512
 export async function signRoot(
   token: UnsignedToken,
   privateKey: Uint8Array,
-  kid: string
+  kid: string,
+  alg: HdpAlg = 'Ed25519',
+  opts?: { deterministic?: boolean },
 ): Promise<HdpSignature> {
+  const info = ALGORITHMS[alg]
+  if (!info || !info.implemented) throw new Error(`${String(alg)} is not implemented`)
+  const placeholderLength = typeof info.sigLength === 'number' ? info.sigLength : info.sigLength.min
   const candidate = {
     ...token,
-    signature: { alg: 'Ed25519', kid, value: 'A'.repeat(86) },
+    signature: { alg, kid, value: 'A'.repeat(Math.ceil(placeholderLength * 4 / 3)) },
   }
   validateToken(candidate)
   if (token.chain.length !== 0) {
@@ -32,9 +39,11 @@ export async function signRoot(
   }
   const canonical = canonicalizeFields(payload as any)
   const msgBytes = new TextEncoder().encode(canonical)
-  const sigBytes = await ed.signAsync(msgBytes, privateKey)
+  const sigBytes = alg === 'Ed25519'
+    ? await ed.signAsync(msgBytes, privateKey)
+    : compositeSign(alg as CompositeAlg, privateKey, msgBytes, 'hdp/0.2/root', opts)
   return {
-    alg: 'Ed25519',
+    alg,
     kid,
     value: Buffer.from(sigBytes).toString('base64url'),
   }
@@ -47,11 +56,17 @@ export async function signRoot(
 export async function signHop(
   cumulativeChain: HopRecord[],
   rootSigValue: string,
-  privateKey: Uint8Array
+  privateKey: Uint8Array,
+  alg: HdpAlg = 'Ed25519',
+  opts?: { deterministic?: boolean },
 ): Promise<string> {
+  const info = ALGORITHMS[alg]
+  if (!info || !info.implemented) throw new Error(`${String(alg)} is not implemented`)
   const payload = [rootSigValue, ...cumulativeChain]
   const canonical = canonicalizeFields(payload as any)
   const msgBytes = new TextEncoder().encode(canonical)
-  const sigBytes = await ed.signAsync(msgBytes, privateKey)
+  const sigBytes = alg === 'Ed25519'
+    ? await ed.signAsync(msgBytes, privateKey)
+    : compositeSign(alg as CompositeAlg, privateKey, msgBytes, 'hdp/0.2/hop', opts)
   return Buffer.from(sigBytes).toString('base64url')
 }

@@ -1,4 +1,5 @@
 import type { DataClassification, PrincipalIdType, ScopeConstraint } from './constraints.js'
+import type { HdpAlg } from '../crypto/algorithms.js'
 
 export interface HdpHeader {
   token_id: string
@@ -30,7 +31,7 @@ export interface HdpScope {
 }
 
 export interface HdpSignature {
-  alg: 'Ed25519'
+  alg: HdpAlg
   kid: string
   value: string
   /** @deprecated Legacy SDK metadata. It is not part of the HDP v0.1 signature object. */
@@ -38,7 +39,7 @@ export interface HdpSignature {
 }
 
 export interface HdpToken {
-  hdp: '0.1'
+  hdp: '0.1' | '0.2'
   header: HdpHeader
   principal: HdpPrincipal
   scope: HdpScope

@@ -1,13 +1,16 @@
 /** Joint-approval audit helpers for linked HDP records. */
 import { HdpChainIntegrityError, HdpError } from '../types/errors.js'
 import type { HdpToken } from '../types/token.js'
+import type { TrustedKey } from '../crypto/algorithms.js'
 import { verifyToken } from './verifier.js'
-import type { VerificationResult } from './verifier.js'
+import type { VerificationPolicy, VerificationResult } from './verifier.js'
 
 export interface PrincipalChainEntry {
   token: HdpToken
-  /** Ed25519 public key for this token's issuer. */
-  publicKey: Uint8Array
+  /** Backwards-compatible Ed25519 public key for this token's issuer. */
+  publicKey?: Uint8Array
+  /** Registered issuer key and state. */
+  key?: TrustedKey
 }
 
 export interface PrincipalChainVerificationResult {
@@ -22,6 +25,7 @@ export interface PrincipalChainVerificationResult {
 }
 
 export interface PrincipalChainVerificationOptions {
+  policy?: VerificationPolicy
   relationshipContext?: {
     type: 'joint_approval'
     /** The application has authenticated and integrity-protected this context. */
@@ -54,8 +58,12 @@ export async function verifyPrincipalChain(
 
   const results: VerificationResult[] = []
   for (let i = 0; i < chain.length; i++) {
-    const { token, publicKey } = chain[i]
-    const result = await verifyToken(token, { publicKey })
+    const { token, publicKey, key } = chain[i]
+    const result = await verifyToken(token, {
+      ...(publicKey === undefined ? {} : { publicKey }),
+      ...(key === undefined ? {} : { key }),
+      ...(opts.policy === undefined ? {} : { policy: opts.policy }),
+    })
     results.push(result)
     if (!result.valid) {
       return { valid: false, relationship: 'unknown', failedAt: i, error: result.error, results }
@@ -90,11 +98,11 @@ export async function verifyPrincipalChain(
 }
 
 // ---------------------------------------------------------------------------
-// HDP v0.2 Preview Types
+// Co-authorization preview API, separate from protocol version 0.2
 // ---------------------------------------------------------------------------
 
 /**
- * @experimental HDP v0.2 preview; not implemented in the signing pipeline.
+ * @experimental Not implemented in the signing pipeline.
  *
  * Co-authorization request: two principals simultaneously authorize a
  * high-risk action by each signing the same token payload. This requires a

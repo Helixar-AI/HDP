@@ -5,6 +5,8 @@
 export type {
   HdpToken, HdpHeader, HdpPrincipal, HdpScope, HdpSignature, UnsignedToken
 } from './types/token.js'
+export type { HdpAlg, CompositeAlg, AlgClass, AlgInfo, TrustedKey } from './crypto/algorithms.js'
+export { ALGORITHMS } from './crypto/algorithms.js'
 export type { HopRecord, UnsignedHopRecord, ChainExtensionRequest, ReAuthRequest } from './types/chain.js'
 export type {
   ScopeConstraint, TimeWindowConstraint, ResourceLimitConstraint,
@@ -14,6 +16,7 @@ export {
   HdpError, HdpTokenExpiredError, HdpSignatureInvalidError,
   HdpTokenNotYetValidError, HdpTokenRevokedError,
   HdpUnsupportedVersionError, HdpVersionMismatchError,
+  HdpAlgorithmVersionMismatchError, HdpKeyAlgorithmMismatchError, HdpAlgorithmNotAcceptedError,
   HdpChainIntegrityError, HdpSessionMismatchError, HdpPresenterMismatchError,
   HdpMaxHopsExceededError, HdpSchemaError
 } from './types/errors.js'
@@ -24,7 +27,8 @@ export { validateToken } from './schema/validator.js'
 // Key management
 export { generateKeyPair, exportPublicKey, importPublicKey, exportPrivateKey, importPrivateKey } from './crypto/keys.js'
 export { KeyRegistry } from './crypto/registry.js'
-export type { WellKnownKey, WellKnownKeyDocument } from './crypto/registry.js'
+export type { WellKnownKey, WellKnownKeyDocument, SkippedWellKnownKey } from './crypto/registry.js'
+export type { KeyPair } from './crypto/keys.js'
 
 // Token lifecycle
 export { TokenBuilder } from './token/builder.js'
@@ -37,6 +41,7 @@ export {
 } from './token/verifier.js'
 export type {
   IntegrityStep,
+  VerificationPolicy,
   TokenInput,
   VerificationOptions,
   VerificationResult,
@@ -82,6 +87,7 @@ export {
   contentAddressedReference,
   TokenReferenceIntegrityError,
 } from './transport/reference.js'
+export type { TokenReferenceHash } from './transport/token-reference.js'
 
 // Privacy
 export { stripPrincipal, buildAuditSafe, redactPii } from './privacy/redactor.js'

@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://helixar.ai/labs/hdp/schema/0.1/token.json",
   "title": "HDP Token",
+  "description": "HDP token schema for protocol versions 0.1 and 0.2.",
   "type": "object",
   "additionalProperties": false,
   "required": ["hdp", "header", "principal", "scope", "chain", "signature"],
@@ -77,7 +78,7 @@
           "timestamp": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
           "action_summary": { "type": "string" },
           "parent_hop": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-          "hop_signature": { "type": "string", "pattern": "^[A-Za-z0-9_-]{86}$" }
+          "hop_signature": { "type": "string" }
         }
       }
     },
@@ -87,7 +88,7 @@
       "properties": {
         "alg": { "type": "string" },
         "kid": { "type": "string", "minLength": 1 },
-        "value": { "type": "string", "pattern": "^[A-Za-z0-9_-]{86}$" },
+        "value": { "type": "string" },
         "signed_fields": {
           "type": "array",
           "deprecated": true,
@@ -101,5 +102,59 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "signature": {
+            "properties": {
+              "alg": { "not": { "enum": ["Ed25519", "ML-DSA-65-Ed25519", "ML-DSA-87-ES384"] } }
+            },
+            "required": ["alg"]
+          }
+        },
+        "required": ["signature"]
+      },
+      "then": {
+        "properties": {
+          "signature": { "properties": { "value": { "pattern": "^[A-Za-z0-9_-]{86}$" } } },
+          "chain": { "items": { "properties": { "hop_signature": { "pattern": "^[A-Za-z0-9_-]{86}$" } } } }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "signature": { "properties": { "alg": { "const": "Ed25519" } } } }
+      },
+      "then": {
+        "properties": {
+          "signature": { "properties": { "value": { "pattern": "^[A-Za-z0-9_-]{86}$" } } },
+          "chain": { "items": { "properties": { "hop_signature": { "pattern": "^[A-Za-z0-9_-]{86}$" } } } }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "signature": { "properties": { "alg": { "const": "ML-DSA-65-Ed25519" } } } }
+      },
+      "then": {
+        "properties": {
+          "signature": { "properties": { "value": { "pattern": "^[A-Za-z0-9_-]{4498}$" } } },
+          "chain": { "items": { "properties": { "hop_signature": { "pattern": "^[A-Za-z0-9_-]{4498}$" } } } }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "signature": { "properties": { "alg": { "const": "ML-DSA-87-ES384" } } } }
+      },
+      "then": {
+        "properties": {
+          "signature": { "properties": { "value": { "pattern": "^[A-Za-z0-9_-]{6180,6308}$" } } },
+          "chain": { "items": { "properties": { "hop_signature": { "pattern": "^[A-Za-z0-9_-]{6180,6308}$" } } } }
+        }
+      }
+    }
+  ]
 }
