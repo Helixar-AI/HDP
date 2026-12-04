@@ -4,12 +4,12 @@
 
 ## Clarity
 
-Pending: recorded by the controller.
+Clarity: reviewed 2026-12-04; findings C1 to C4 applied.
 
 ## HDP standing check
 
-Pending: recorded by the controller.
+HDP standing check: pass (no first/only claims, no release or Helixar 360 claims, assumptions stated).
 
 ## Helixar value rule
 
-Pending: recorded by the controller.
+Helixar value rule: pass (no commitment beyond the draft).

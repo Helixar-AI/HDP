@@ -4,13 +4,23 @@
 
 This guide describes how to select, issue, verify, rotate, and transport HDP 0.2 records with the reference implementation.
 
+The protocol is specified in [draft-helixar-hdp-agentic-delegation-04](https://datatracker.ietf.org/doc/draft-helixar-hdp-agentic-delegation/04/). Where this guide and the draft differ, the draft governs. MUST and SHOULD in this guide restate the draft's requirements.
+
 ## Version and rollout
 
-An HDP 0.1 token remains as defined in draft -03 and uses Ed25519. HDP 0.2 uses one of the registered composite algorithms in the table below. The value of signature.alg MUST be registered for the token's hdp version. Ed25519 is registered only for 0.1, and the composite algorithms are registered only for 0.2. Standalone ML-DSA is not registered.
+An HDP 0.1 token remains as defined in draft -03 and uses Ed25519. HDP 0.2 uses one of the registered composite algorithms in the table below (draft Section 3.5). The value of signature.alg MUST be registered for the token's hdp version. Ed25519 is registered only for 0.1, and the composite algorithms are registered only for 0.2. Standalone ML-DSA is not registered.
 
 Issuance remains opt-in for 0.2. The TypeScript SDK defaults to Ed25519 and 0.1. An issuer selects a composite algorithm explicitly when generating its key and issuing a 0.2 token. The Python core likewise requires the selected algorithm when generating a composite key and signing a root.
 
-The framework adapters and hdp-physical remain limited to 0.1 and reject 0.2 until their follow-up work lands. Use the core SDK, the CLI for key generation and verification, or the Python core for 0.2 operations.
+## Implementation support
+
+The TypeScript SDK and `hdp-core-py` support 0.2 key generation, signing, and verification. The `hdp` CLI supports key generation, inspection, and verification, but has no token-signing command.
+
+The TypeScript AutoGen adapter, `@helixar_ai/hdp-autogen`, constructs 0.1 tokens. Its middleware passes `VerificationOptions` to core `verifyToken()`, so it can verify 0.2 when given a composite trusted key and local policy. The `hdp-mcp` middleware does not issue tokens; it also passes `VerificationOptions` to core `verifyToken()` and can verify 0.2 when configured with a composite trusted key and local policy.
+
+The Python adapters `hdp-agent-framework`, `hdp-autogen`, `hdp-crewai`, `hdp-grok`, `hdp-langchain`, and `llama-index-callbacks-hdp` issue 0.1 tokens and their verifiers reject tokens whose `hdp` value is not `0.1`. The `hdp-llamaindex` metapackage re-exports the LlamaIndex integration and has the same 0.1 limitation.
+
+The TypeScript and Python physical packages sign Ed25519 EDT values. A `SignedEdt` has no HDP version field; it is separate from an HDP 0.2 token.
 
 ## Choose an algorithm
 
@@ -34,6 +44,21 @@ The CLI writes an HDP key file containing alg, kid, pub, and priv. The private k
 
 ~~~sh
 hdp keygen --alg ML-DSA-65-Ed25519 --kid alice-composite-v2 --out alice-composite-v2.json
+~~~
+
+The keygen output contains the secret key, so do not give that file to verifiers. Create a public-only key file with its `kid` and `pub` fields:
+
+~~~sh
+python3 - <<'PY'
+import json
+
+with open("alice-composite-v2.json", encoding="utf-8") as source:
+    key = json.load(source)
+
+with open("alice-composite-v2-public.json", "w", encoding="utf-8") as target:
+    json.dump({"kid": key["kid"], "pub": key["pub"]}, target)
+    target.write("\n")
+PY
 ~~~
 
 The CLI has keygen, verify, and inspect commands. It has no sign command. Signing is available in the SDK and Python core. The Python core exports generate_key_pair, sign_root, sign_hop, and verify_token.
@@ -77,11 +102,11 @@ result = verify_token(token, TrustedKey(alg=alg, public_key=public_key, kid=kid)
 assert result.valid
 ~~~
 
-For a root signature, M is the RFC 8785 serialization of the unsigned token with an empty chain; the signature field is excluded. For 0.1, sign root M and each hop's Section 4.2 payload with pure Ed25519, not Ed25519ph and not Ed25519 with a context. For 0.2, form M' from the root or hop payload as Prefix || Label || len(ctx) || ctx || PH(M), using the RFC 10073 profile selected by alg. Prefix is the ASCII string CompositeAlgorithmSignatures2025. The root context is hdp/0.2/root, and the hop context is hdp/0.2/hop. ctx is an ASCII HDP context string of at most 255 bytes, with len(ctx) encoded as one byte. The profile Label is also the ML-DSA context parameter. Sign with pure ML-DSA, not HashML-DSA. Production signers SHOULD use hedged randomness. The classical part is pure Ed25519 for ML-DSA-65-Ed25519, or ECDSA P-384 with SHA-384 for ML-DSA-87-ES384. The issuer signs every hop with the root key; hops carry no alg, and hop_signature uses signature.alg. A verifier MUST verify both components.
+The TypeScript SDK and Python core construct the RFC 10073 message and both composite signature components; the CLI has no token-signing command. Production signing uses hedged randomness by default. Implementers writing their own signer follow draft Section 4.1.
 
-For 0.1 and the Ed25519 component of ML-DSA-65-Ed25519, verification uses strict RFC 8032 encoding checks: canonical S, canonical A and R, and A not small order. ZIP-215 relaxed validation does not apply. ML-DSA-87-ES384 signers MUST produce low-S signatures; verifiers MUST reject high-S, non-minimal DER, and trailing DER data.
+Verifiers use strict RFC 8032 encoding checks for Ed25519 and reject high-S, non-minimal DER, and trailing DER for ML-DSA-87-ES384.
 
-## Rotate Ed25519 to a composite key
+## Rotate Ed25519 to a composite key (draft Section 10.8)
 
 1. Generate a fresh composite key pair. The issuer MUST use a new kid. The composite's classical component MUST NOT be an existing Ed25519 key.
 2. The issuer MUST make the fresh composite public key and its registered alg available to verifiers before issuing 0.2 tokens under the new kid.
@@ -90,7 +115,7 @@ For 0.1 and the Ed25519 component of ML-DSA-65-Ed25519, verification uses strict
 
 Under the transition policy, a retired Ed25519 key does not accept 0.1 tokens. A composite key uses its own kid and is registered with its composite alg. A kid MUST identify one algorithm and one key.
 
-## Verify tokens
+## Verify tokens (draft Section 5)
 
 The verifier takes the algorithm from its trusted key, never from signature.alg in the token. A trusted key includes its public key, registered algorithm, active or retired status, and optionally a kid. If the trusted key has a kid, it MUST match signature.kid. Verification is offline and uses the trusted key with local policy.
 
@@ -113,7 +138,7 @@ At Step 2, check for an unregistered alg first, then an unimplemented alg, then 
 | transition | Composite algorithms with an active or retired key; 0.1 Ed25519 only with an active key. |
 | strict | Composite algorithms only, with an active or retired key. |
 
-The strict policy resists an adversary who can forge the classical component for every issuer, assuming the ML-DSA component remains secure for that adversary.
+The strict policy resists an adversary who can forge the classical component for every issuer, assuming the ML-DSA component remains secure for that adversary (draft Section 10.10).
 
 | Failure | Step | Error code |
 |---|---:|---|
@@ -135,8 +160,8 @@ The CLI commands and exit codes are:
 
 ~~~sh
 hdp inspect token.json
-hdp inspect --pub alice-composite-v2.json --alg ML-DSA-65-Ed25519 token.json
-hdp verify --pub alice-composite-v2.json --alg ML-DSA-65-Ed25519 --status active --policy transition token.json
+hdp inspect --pub alice-composite-v2-public.json --alg ML-DSA-65-Ed25519 token.json
+hdp verify --pub alice-composite-v2-public.json --alg ML-DSA-65-Ed25519 --status active --policy transition token.json
 ~~~
 
 | Command result | Exit code |
@@ -149,7 +174,7 @@ hdp verify --pub alice-composite-v2.json --alg ML-DSA-65-Ed25519 --status active
 
 For keygen, --alg and --out are required. --kid is optional and generated when omitted. The default output format is hdp. The jwk format supports Ed25519 only. The verify command takes the trusted algorithm through --alg; its default key status is active and its default policy is transition. The inspect command accepts --pub and --alg together to print verification results for all three policies.
 
-## Large-token transport
+## Large-token transport (draft Sections 8.1 and 8.2)
 
 The following figures are the measured UTF-8 byte length of the RFC 8785 JSON serialization and the byte length of its unpadded base64url encoding, which is the HDP-Token field value. The figures are from tests/vectors/pq/sizes.json.
 
@@ -170,7 +195,7 @@ The following figures are the measured UTF-8 byte length of the RFC 8785 JSON se
 
 The 8,192-byte limit applies to the HDP-Token field value. This transport rule applies to HTTP requests and responses. A sender MAY use HDP-Token when its field value is at most 8,192 bytes. For a larger token, the sender MUST either carry the complete token as the message content with Content-Type: application/hdp-token+json, or store it and send an HDP-Token-Ref.
 
-The ML-DSA-87-ES384 size ranges are computed from its signature length range; no signature was generated for that profile. In these measurements, every 0.2 token with one or more hops exceeds the field value limit, and ML-DSA-87-ES384 also exceeds it with no hops.
+The ML-DSA-87-ES384 rows are ranges because its DER signature length varies; measured tokens at 0, 1 and 3 hops fall inside them. In these measurements, every 0.2 token with one or more hops exceeds the field value limit, and ML-DSA-87-ES384 also exceeds it with no hops.
 
 Message content carrying a token MUST contain only that token as one UTF-8 JSON object. It is not base64url-encoded, and RFC 8785 canonicalization is not required for that content. A message that has its own content and a token over the limit MUST use HDP-Token-Ref. Content transport does not need a token store. Reference transport needs a store that retains the complete token and resolves the reference before integrity verification. If no store is available, a message with its own content is sent without the token.
 
@@ -180,10 +205,8 @@ An HDP-Token-Ref can contain token_id or a content-addressed reference. Content-
 
 ## Records kept as evidence
 
-A deployment that keeps HDP records as evidence SHOULD issue 0.2 composite tokens now and MUST do so at or after 31 December 2030 00:00:00 UTC. A stricter regime may require an earlier date. At or after that date, a retaining deployment MUST reject a 0.1 record for evidence retention when its signed issued_at is at or after the date. By that date, it MUST mark the issuer's Ed25519 trusted key retired. For a token presented at or after that date, the deployment applies transition policy. When re-verifying a record held before that date, it uses legacy policy. These evidence rules are separate from integrity verification, which remains time-independent.
+A deployment that keeps HDP records as evidence SHOULD issue 0.2 composite tokens now and MUST do so at or after 31 December 2030 00:00:00 UTC. A deployment subject to a stricter regime MUST use that regime's earlier date. At or after that date, a retaining deployment MUST reject a 0.1 record for evidence retention when its signed issued_at is at or after the date. By that date, a retaining deployment MUST mark the issuer's Ed25519 trusted key retired. For a token presented at or after that date, the deployment MUST apply transition policy. When re-verifying a record held before that date, it uses legacy policy. These evidence rules are separate from integrity verification, which remains time-independent (draft Section 10.14).
 
 Records kept for audit SHOULD receive existence-time evidence from a mechanism outside HDP as soon as practicable after creation. The evidence depends on the issuer key being authentic when anchored. Before relying on a composite record as evidence with post-quantum properties, a retaining verifier MUST obtain its public key and algorithm through a trust path that does not rely solely on classical signatures.
 
-The optional Long-Term Evidence Profile adds a separate evidence-acceptance result. It does not change Section 5 integrity verification or its offline property. A deployment using the profile MUST retain verification material for offline assessment, and every assessed record MUST have a receipt wrapper. The wrapper records whether the record was received from another party and, when it was, the receipt time and source identity; otherwise both fields are null. For records created or received after the profile begins, a record-covering anchor MUST bind the wrapper and the complete record. It also binds the issuer key's registered algorithm, binding and authentication path, status and compromise history, plus the timestamp authority's authentication path, status, and accepted-algorithm list. A supplementary wrapper-binding anchor covers a record already held at profile claim time. For an already-held record received from another party, the wrapper's receipt time is the time of the earliest valid record-covering anchor, not the profile claim time. The supplementary anchor does not set the record's effective existence time or count as a post-quantum record anchor.
-
-For records created or received after profile claim time, the profile requires an initial anchor within 24 hours of issuance or receipt and before relying on the record as evidence. A deployment SHOULD use post-quantum anchoring now and MUST do so at or after T, 31 December 2030 00:00:00 UTC. At or after T, each version 0.1 signature, its key binding, and each classical anchor in its renewal chain MUST be covered by a post-quantum anchor. A version 0.1 record issued before T requires a post-quantum anchor no later than T plus 24 hours, except that a version 0.1 record already held at profile claim time MUST be back-anchored within 90 days of the claim and no later than T. A version 0.1 record received from another party MUST NOT be accepted when its receipt time is at or after T. A version 0.2 record already held at profile claim time without a post-quantum record anchor MUST be anchored within 90 days of the claim. Anchor signatures use a separate local accepted-algorithm list archived with the anchor trust material. Deployments MUST renew evidence periodically under local policy, retaining the previous evidence, record, trust state, and validation material. Two independent algorithm families SHOULD be used for post-quantum anchoring.
+The optional Long-Term Evidence Profile adds a separate evidence-acceptance result and leaves integrity verification unchanged (draft Section 10.16). Records created or received after profile claim time MUST have a record-covering anchor within 24 hours of issuance or receipt. Deployments SHOULD use post-quantum anchoring now and MUST do so at or after 31 December 2030; record anchors MUST bind the trusted issuer key and registered algorithm, and evidence MUST be renewed under RFC 4998 on a schedule set by local policy. For records already held at profile claim time, the draft includes a 90-day back-anchoring deadline subject to version and date conditions. This summary is partial and omits the rules for records already held at profile claim time, supplementary wrapper-binding anchors, and anchor trust material. Deployments claiming the profile follow draft Section 10.16 in full.

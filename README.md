@@ -45,7 +45,7 @@ _Signed delegation context and agent activity, preserved for audit._
 
 HDP (Human Delegation Provenance) is an open protocol that captures, structures, cryptographically signs, and verifies records of human delegation context in agentic AI systems.
 
-When a person delegates a task to an AI agent, and that agent delegates to another agent, HDP creates a tamper-evident chain from the issuer's signed statement to the activity each hop records. The full trail is encoded in a compact, self-contained token. HDP 0.1 uses Ed25519; HDP 0.2 uses registered composite signatures. Tokens are canonicalized with RFC 8785. Integrity verification is fully offline and uses the issuer's public key; it does not depend on the current time, a session, or verifier state.
+When a person delegates a task to an AI agent, and that agent delegates to another agent, HDP creates a tamper-evident chain from the issuer's signed statement to the activity each hop records. The full trail is encoded in a compact, self-contained token. HDP 0.1 uses Ed25519; HDP 0.2 uses registered composite signatures. Tokens are canonicalized with RFC 8785. Integrity verification uses the issuer's trusted key, including its public key, registered algorithm, and status, together with local policy. It makes no network call, no registry lookup, and no third-party contact; it does not depend on current time, session context, or verifier-local token revocation state.
 
 **Who it is for:** developers building AI agents with Grok/xAI, CrewAI, MCP servers, or any OpenAI-compatible API who need accountable, auditable records of delegation context and subsequent agent activity.
 
@@ -713,13 +713,15 @@ const doc = registry.exportWellKnown();
 
 ## Offline Verification
 
-`verifyToken()` verifies record integrity offline with the issuer's public key only. It does not inspect current time, session state, presenter identity, or token revocation state. Input validation is reported as API step 0; the five integrity steps are:
+`verifyToken()` verifies record integrity offline using the issuer's trusted key, including its public key, registered algorithm, and status, together with local policy. It makes no network call, no registry lookup, and no third-party contact. It does not inspect current time, session state, presenter identity, or token revocation state. Input validation is reported as API step 0; the five integrity steps are:
 
 1. Version check: recognized `hdp` value and matching `header.version`.
-2. Root signature verification over the canonical issuance record.
+2. Trusted-key and local-policy checks, followed by root signature verification over the canonical issuance record.
 3. Hop sequence and structure: `seq`, `parent_hop`, and nondecreasing timestamps.
 4. Hop signature verification in chain order.
 5. Recorded depth: `chain.length` does not exceed `scope.max_hops`, when defined.
+
+The following examples use backward-compatible HDP 0.1 `publicKey`-only verification options. HDP 0.2 verification supplies a trusted key with its registered algorithm and status, plus local policy.
 
 ```typescript
 import { generateKeyPair, issueToken, verifyToken } from "@helixar_ai/hdp";
@@ -994,7 +996,7 @@ Verification stops at the first failure and returns its `failedStep` and error. 
 
 The [Intent Provenance Protocol](https://datatracker.ietf.org/doc/html/draft-haberkamp-ipp-01) (draft-haberkamp-ipp-01) solves the same problem with different trade-offs. The critical difference: **IPP requires agents to poll a central revocation registry every 5 seconds**. If the registry is unreachable, agents cannot safely act. Every IPP token is also cryptographically anchored to `ipp.khsovereign.com/keys/founding_public.pem`. This makes fully self-sovereign deployment impossible.
 
-HDP integrity verification is fully offline and requires only the trusted issuer public key. It does not use session context, current time, or verifier-local token-revocation state. No central registry, central endpoint, or third-party trust anchor is required for integrity verification.
+HDP integrity verification is fully offline and uses the issuer's trusted key, including its public key, registered algorithm, and status, together with local policy. It makes no network call, no registry lookup, and no third-party contact. It does not use session context, current time, or verifier-local token-revocation state. No central registry or central endpoint is required for integrity verification.
 
 → [Full technical comparison: COMPARISON.md](./COMPARISON.md)
 
