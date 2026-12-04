@@ -92,7 +92,7 @@ const EXPECTED_VECTOR_IDS = [
   'neg-composite-ed25519-noncanonical-r',
 ]
 
-// Section 8.1 values copied from private/standardization/04-examples/sizes.json.
+// Section 8.1 values from draft-helixar-hdp-agentic-delegation-04, Appendix A.
 const EXPECTED_SIZE_ROWS: SizeRow[] = [
   { alg: 'Ed25519', hops: 0, jsonBytes: 691, headerBytes: 922 },
   { alg: 'Ed25519', hops: 1, jsonBytes: 955, headerBytes: 1274 },

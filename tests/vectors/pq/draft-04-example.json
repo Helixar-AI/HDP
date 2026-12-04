@@ -1,6 +1,6 @@
 {
   "license": "Apache-2.0",
-  "_source": "HDP-Private/private/standardization/04-examples/example-0.2.json",
+  "_source": "draft-helixar-hdp-agentic-delegation-04, Appendix A",
   "trusted_key": {
     "kid": "alice-signing-key-v2",
     "alg": "ML-DSA-65-Ed25519",
