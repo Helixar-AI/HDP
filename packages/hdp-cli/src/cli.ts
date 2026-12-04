@@ -52,8 +52,8 @@ function validateStructure(token: unknown): string[] {
   const t = token as Record<string, unknown>
 
   // Version check
-  if (t.hdp !== '0.1') {
-    errors.push(`VERSION: unsupported hdp version '${t.hdp}' (expected '0.1')`)
+  if (t.hdp !== '0.1' && t.hdp !== '0.2') {
+    errors.push(`VERSION: unsupported hdp version '${t.hdp}' (expected '0.1' or '0.2')`)
   }
 
   // Chain hop_signature presence
