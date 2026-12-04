@@ -858,6 +858,59 @@
       }
     },
     {
+      "id": "neg-unregistered-algorithm-nonstandard-length",
+      "alg": "HS256",
+      "hdp": "0.1",
+      "token": {
+        "hdp": "0.1",
+        "header": {
+          "token_id": "550e8400-e29b-41d4-a716-446655440204",
+          "issued_at": 1796385600000,
+          "expires_at": 1796472000000,
+          "session_id": "sess-20261204-pq01",
+          "version": "0.1"
+        },
+        "principal": {
+          "id": "usr_alice_opaque",
+          "id_type": "opaque",
+          "display_name": "Alice Chen"
+        },
+        "scope": {
+          "intent": "Analyze Q1 sales data and report.",
+          "authorized_tools": [
+            "database_read",
+            "file_write"
+          ],
+          "authorized_resources": [
+            "db://sales/q1-2026",
+            "file://reports/"
+          ],
+          "data_classification": "confidential",
+          "network_egress": false,
+          "persistence": true,
+          "max_hops": 10
+        },
+        "chain": [],
+        "signature": {
+          "alg": "HS256",
+          "kid": "alice-signing-key-v1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "key": {
+        "alg": "Ed25519",
+        "publicKey": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA",
+        "status": "active",
+        "kid": "alice-signing-key-v1"
+      },
+      "policy": "transition",
+      "expect": {
+        "valid": false,
+        "failedStep": 2,
+        "errorCode": "SIGNATURE_INVALID"
+      }
+    },
+    {
       "id": "neg-no-trusted-key",
       "alg": "Ed25519",
       "hdp": "0.1",

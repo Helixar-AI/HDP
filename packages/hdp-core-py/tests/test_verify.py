@@ -54,7 +54,7 @@ def test_draft04_example_verifies_under_transition_and_strict() -> None:
 
 def test_hdp02_vectors_match_every_expect_field() -> None:
     vectors = json.loads((VECTOR_ROOT / "hdp-02-tokens.json").read_text())
-    assert len(vectors["cases"]) == 27
+    assert len(vectors["cases"]) == 28
     for case in vectors["cases"]:
         key_data = case.get("key")
         key = None if key_data is None else TrustedKey(
@@ -72,6 +72,26 @@ def test_hdp02_vectors_match_every_expect_field() -> None:
             "algorithmClass": case["expect"].get("algorithmClass"),
         }
         assert actual == expected, case["id"]
+
+
+def test_unregistered_algorithm_nonstandard_signature_length_reaches_step_two() -> None:
+    vectors = json.loads((VECTOR_ROOT / "hdp-02-tokens.json").read_text())
+    case = next(item for item in vectors["cases"] if item["id"] == "neg-unregistered-algorithm-nonstandard-length")
+    key_data = case["key"]
+    key = TrustedKey(
+        alg=key_data["alg"],
+        public_key=_b64url(key_data["publicKey"]),
+        status=key_data["status"],
+        kid=key_data.get("kid"),
+    )
+
+    result = verify_token(case["token"], key, case["policy"])
+    assert _result_fields(result) == {
+        "valid": False,
+        "failedStep": 2,
+        "errorCode": "SIGNATURE_INVALID",
+        "algorithmClass": None,
+    }
 
 
 @pytest.mark.parametrize("case_id", [

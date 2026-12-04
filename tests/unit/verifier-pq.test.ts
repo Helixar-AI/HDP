@@ -209,6 +209,16 @@ describe('post-quantum token verification', () => {
     expectFailure(await verifyToken(versionMismatch, { publicKey: composite.keys.publicKey }), 1, 'VERSION_MISMATCH')
   })
 
+  it('rejects an unregistered algorithm with a nonstandard signature length at step 2', async () => {
+    const { token, keys } = await classicalToken()
+    const unregistered = {
+      ...token,
+      signature: { ...token.signature, alg: 'HS256', value: 'A'.repeat(43) },
+    } as HdpToken
+
+    expectFailure(await verifyToken(unregistered, { key: trusted(keys) }), 2, 'SIGNATURE_INVALID')
+  })
+
   it('rejects a forged 0.1 token when the trusted key is composite', async () => {
     const forged = await classicalToken('issuer-composite-key')
     const composite = await compositeToken('issuer-composite-key')

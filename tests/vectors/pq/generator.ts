@@ -337,6 +337,10 @@ async function buildNegativeCases(
     ...edZero,
     signature: { ...edZero.signature, alg: 'HS256' },
   } as unknown as HdpToken
+  const unregisteredAlgorithmNonstandardLength = {
+    ...unregisteredAlgorithm,
+    signature: { ...unregisteredAlgorithm.signature, value: 'A'.repeat(43) },
+  } as unknown as HdpToken
   const rootSignatureFailure = {
     ...edZero,
     signature: { ...edZero.signature, value: alteredSignature(edZero.signature.value) },
@@ -424,6 +428,9 @@ async function buildNegativeCases(
       valid: false, failedStep: 1, errorCode: 'ALGORITHM_VERSION_MISMATCH',
     }),
     vectorCase('neg-unregistered-algorithm', unregisteredAlgorithm, edKey, {
+      valid: false, failedStep: 2, errorCode: 'SIGNATURE_INVALID',
+    }),
+    vectorCase('neg-unregistered-algorithm-nonstandard-length', unregisteredAlgorithmNonstandardLength, edKey, {
       valid: false, failedStep: 2, errorCode: 'SIGNATURE_INVALID',
     }),
     vectorCase('neg-no-trusted-key', edZero, undefined, {

@@ -13,7 +13,7 @@ describe.skipIf(!enabled)('post-quantum vector generator', () => {
       vi.setSystemTime(ISSUED_AT)
       const outputDirectory = fileURLToPath(new URL('.', import.meta.url))
       const generated = await writeGeneratedArtifacts(outputDirectory)
-      expect(generated.cases).toHaveLength(27)
+      expect(generated.cases).toHaveLength(28)
       expect(generated.sizes).toHaveLength(12)
     } finally {
       vi.useRealTimers()

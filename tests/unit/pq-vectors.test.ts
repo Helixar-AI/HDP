@@ -76,6 +76,7 @@ const EXPECTED_VECTOR_IDS = [
   'neg-version-mismatch',
   'neg-algorithm-version-mismatch',
   'neg-unregistered-algorithm',
+  'neg-unregistered-algorithm-nonstandard-length',
   'neg-no-trusted-key',
   'neg-key-algorithm-mismatch',
   'neg-policy-rejection',
