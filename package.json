@@ -12,7 +12,9 @@
       "require": "./dist/index.js"
     }
   },
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "directories": {
     "doc": "docs"
   },
@@ -23,6 +25,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   },
   "repository": {
     "type": "git",
@@ -41,7 +46,8 @@
     "@noble/hashes": "^2.0.1",
     "json-canonicalize": "2.0.0",
     "uuid": "^13.0.0",
-    "zod": "^4.3.6"
+    "zod": "^4.3.6",
+    "@noble/post-quantum": "0.7.1"
   },
   "devDependencies": {
     "@types/node": "^25.5.0",
