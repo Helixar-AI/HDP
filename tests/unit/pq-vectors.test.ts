@@ -6,9 +6,12 @@ import { describe, expect, it, vi } from 'vitest'
 import draftExample from '../vectors/pq/draft-04-example.json'
 import tokenVectors from '../vectors/pq/hdp-02-tokens.json'
 import sizeVectors from '../vectors/pq/sizes.json'
+import { generateArtifacts } from '../vectors/pq/generator.js'
 import { signHop, signRoot } from '../../src/crypto/sign.js'
 import { TokenBuilder } from '../../src/token/builder.js'
 import { verifyToken, type VerificationPolicy } from '../../src/token/verifier.js'
+import { compositeVerify } from '../../src/crypto/composite.js'
+import { canonicalizeFields } from '../../src/crypto/canonical.js'
 import type { HdpAlg, TrustedKey } from '../../src/crypto/algorithms.js'
 import type { HdpToken } from '../../src/types/token.js'
 
@@ -18,6 +21,10 @@ const COMPOSITE = 'ML-DSA-65-Ed25519' as const
 const TOKEN_ID = '550e8400-e29b-41d4-a716-446655440204'
 const ISSUED_AT = Date.parse('2026-12-04T12:00:00.000Z')
 const EXPIRES_AT = Date.parse('2026-12-05T12:00:00.000Z')
+const ML_DSA_65_SIGNATURE_LENGTH = 3309
+const ED25519_ORDER = 2n ** 252n + 27742317777372353535851937790883648493n
+const ED25519_FIELD = 2n ** 255n - 19n
+const ED25519_IDENTITY = Uint8Array.from([1, ...new Array(31).fill(0)])
 const SESSION_ID = 'sess-20261204-pq01'
 const KID = 'alice-signing-key-v2'
 const PRINCIPAL = {
@@ -77,6 +84,9 @@ const EXPECTED_VECTOR_IDS = [
   'neg-ed25519-small-order-a',
   'neg-ed25519-noncanonical-s',
   'neg-ed25519-noncanonical-r',
+  'neg-composite-ed25519-small-order-a',
+  'neg-composite-ed25519-noncanonical-s',
+  'neg-composite-ed25519-noncanonical-r',
 ]
 
 // Section 8.1 values copied from private/standardization/04-examples/sizes.json.
@@ -103,6 +113,54 @@ function concatBytes(...parts: Uint8Array[]): Uint8Array {
     offset += part.length
   }
   return bytes
+}
+
+function rootMessage(token: HdpToken): Uint8Array {
+  const payload = {
+    hdp: token.hdp,
+    header: token.header,
+    principal: token.principal,
+    scope: token.scope,
+    chain: [],
+  }
+  return new TextEncoder().encode(canonicalizeFields(payload))
+}
+
+function compositeRootRepresentative(token: HdpToken): Uint8Array {
+  const message = rootMessage(token)
+  const label = new TextEncoder().encode('COMPSIG-MLDSA65-Ed25519-SHA512')
+  const context = new TextEncoder().encode('hdp/0.2/root')
+  return concatBytes(
+    new TextEncoder().encode('CompositeAlgorithmSignatures2025'),
+    label,
+    new Uint8Array([context.length]),
+    context,
+    sha512(message),
+  )
+}
+
+function littleEndianNumber(bytes: Uint8Array): bigint {
+  return [...bytes].reduceRight((value, byte) => (value << 8n) | BigInt(byte), 0n)
+}
+
+function permissiveEdwardsEquationAccepts(
+  signature: Uint8Array,
+  message: Uint8Array,
+  publicKey: Uint8Array,
+): boolean {
+  try {
+    const encodedR = signature.subarray(0, 32)
+    const encodedS = signature.subarray(32)
+    const rPoint = ed.Point.fromBytes(encodedR, true)
+    const aPoint = ed.Point.fromBytes(publicKey, true)
+    const challenge = littleEndianNumber(sha512(concatBytes(encodedR, publicKey, message))) % ED25519_ORDER
+    const scalar = littleEndianNumber(encodedS) % ED25519_ORDER
+    const lhs = ed.Point.BASE.multiplyUnsafe(scalar)
+    const rhs = rPoint.add(aPoint.multiplyUnsafe(challenge))
+    return lhs.equals(rhs)
+  } catch {
+    return false
+  }
 }
 
 function seedStartingAt(firstByte: number): Uint8Array {
@@ -179,6 +237,98 @@ describe('post-quantum token vectors', () => {
 
   it('matches the draft -04 Section 8.1 size tables', () => {
     expect((sizeVectors as unknown as { sizes: SizeRow[] }).sizes).toEqual(EXPECTED_SIZE_ROWS)
+  })
+
+  it('computes the draft -04 Section 8.1 size rows from freshly built tokens', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(ISSUED_AT)
+      const generated = await generateArtifacts()
+      expect(generated.sizes).toEqual(EXPECTED_SIZE_ROWS)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    { id: 'neg-ed25519-small-order-a', alg: 'Ed25519', composite: false },
+    { id: 'neg-ed25519-noncanonical-s', alg: 'Ed25519', composite: false },
+    { id: 'neg-ed25519-noncanonical-r', alg: 'Ed25519', composite: false },
+    { id: 'neg-composite-ed25519-small-order-a', alg: COMPOSITE, composite: true },
+    { id: 'neg-composite-ed25519-noncanonical-s', alg: COMPOSITE, composite: true },
+    { id: 'neg-composite-ed25519-noncanonical-r', alg: COMPOSITE, composite: true },
+  ])('$id passes permissive Ed25519 verification and fails HDP strict verification', async ({ id, alg, composite }) => {
+    const cases = (tokenVectors as unknown as { cases: VectorCase[] }).cases
+    const vector = cases.find(({ id: candidate }) => candidate === id)
+    if (!vector) {
+      expect(vector).toBeDefined()
+      return
+    }
+
+    const publicKey = Buffer.from(vector.key!.publicKey, 'base64url')
+    const signature = Buffer.from(vector.token.signature.value, 'base64url')
+    const edPublicKey = composite ? publicKey.subarray(1952) : publicKey
+    const edSignature = composite ? signature.subarray(ML_DSA_65_SIGNATURE_LENGTH) : signature
+    const message = composite
+      ? compositeRootRepresentative(vector.token)
+      : rootMessage(vector.token)
+
+    const encodedR = edSignature.subarray(0, 32)
+    const scalarS = littleEndianNumber(edSignature.subarray(32))
+    if (id.endsWith('small-order-a')) {
+      expect(Array.from(edPublicKey)).toEqual(Array.from(ED25519_IDENTITY))
+      expect(Array.from(encodedR)).toEqual(Array.from(ED25519_IDENTITY))
+      expect(scalarS).toBe(0n)
+    } else {
+      ed.Point.fromBytes(edPublicKey, false)
+      if (id.endsWith('noncanonical-s')) {
+        ed.Point.fromBytes(encodedR, false)
+        expect(scalarS).toBeGreaterThanOrEqual(ED25519_ORDER)
+        expect(scalarS).toBeLessThan(2n ** 256n)
+      } else {
+        expect(scalarS).toBeLessThan(ED25519_ORDER)
+        const encodedY = littleEndianNumber(encodedR) & (2n ** 255n - 1n)
+        expect(encodedY).toBeGreaterThanOrEqual(ED25519_FIELD)
+        expect(encodedY).toBeLessThan(2n ** 256n)
+        expect(ed.Point.fromBytes(encodedR, true).equals(ed.Point.fromBytes(ED25519_IDENTITY, true))).toBe(true)
+      }
+    }
+    // Noble ZIP215 accepts the small-order identity. For S+L and noncanonical R,
+    // the explicit equation check handles the permissive encoding and scalar reduction.
+    const zip215Accepted = ed.verify(edSignature, message, edPublicKey, { zip215: true })
+    const equationAccepted = permissiveEdwardsEquationAccepts(edSignature, message, edPublicKey)
+    if (id.endsWith('small-order-a')) expect(zip215Accepted).toBe(true)
+    else expect(equationAccepted).toBe(true)
+    const permissiveAccepted = zip215Accepted || equationAccepted
+    expect(permissiveAccepted).toBe(true)
+    expect(ed.verify(edSignature, message, edPublicKey, { zip215: false })).toBe(false)
+    if (composite) {
+      const labelBytes = new TextEncoder().encode('COMPSIG-MLDSA65-Ed25519-SHA512')
+      expect(ml_dsa65.verify(
+        signature.subarray(0, ML_DSA_65_SIGNATURE_LENGTH),
+        compositeRootRepresentative(vector.token),
+        publicKey.subarray(0, 1952),
+        { context: labelBytes },
+      )).toBe(true)
+      expect(compositeVerify(
+        COMPOSITE,
+        publicKey,
+        rootMessage(vector.token),
+        'hdp/0.2/root',
+        signature,
+      )).toBe(false)
+    }
+    const key: TrustedKey = {
+      kid: vector.key!.kid,
+      alg: alg as HdpAlg,
+      publicKey,
+      status: vector.key!.status as TrustedKey['status'],
+    }
+    expect(await verifyToken(vector.token, { key, policy: 'transition' })).toMatchObject({
+      valid: false,
+      failedStep: 2,
+      error: { code: 'SIGNATURE_INVALID' },
+    })
   })
 
   it('uses the canonical identity point for the small-order Ed25519 key case', () => {
