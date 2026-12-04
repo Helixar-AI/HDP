@@ -13,6 +13,10 @@ function normalizeTrustedKey(trusted: Uint8Array | TrustedKey): TrustedKey {
     : trusted
 }
 
+export function isCanonicalBase64url(value: string): boolean {
+  return Buffer.from(value, 'base64url').toString('base64url') === value
+}
+
 // @noble/ed25519 v3 requires setting the hash for sync methods
 ed.hashes.sha512 = sha512
 
@@ -28,6 +32,7 @@ export async function verifyRoot(
     if (key.publicKey.length !== info.publicKeyLength) return false
     if (key.kid !== undefined && signature.kid !== key.kid) return false
     validateToken({ ...token, signature })
+    if (!isCanonicalBase64url(signature.value)) return false
     const payload: UnsignedToken = {
       hdp: token.hdp as UnsignedToken['hdp'],
       header: token.header as UnsignedToken['header'],
@@ -57,6 +62,7 @@ export async function verifyHop(
     const key = normalizeTrustedKey(trusted)
     const info = ALGORITHMS[key.alg]
     if (!info || !info.implemented || key.publicKey.length !== info.publicKeyLength) return false
+    if (!isCanonicalBase64url(hopSignature)) return false
     const payload = [rootSigValue, ...cumulativeChain]
     const canonical = canonicalizeFields(payload as any)
     const msgBytes = new TextEncoder().encode(canonical)

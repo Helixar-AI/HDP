@@ -118,7 +118,7 @@ export class KeyRegistry {
   loadWellKnown(doc: WellKnownKeyDocument): { skipped: SkippedWellKnownKey[] } {
     const skipped: SkippedWellKnownKey[] = []
     for (const entry of doc.keys) {
-      if (typeof entry.alg !== 'string' || !(entry.alg in ALGORITHMS)) {
+      if (typeof entry.alg !== 'string' || !Object.prototype.hasOwnProperty.call(ALGORITHMS, entry.alg)) {
         skipped.push({ kid: entry.kid, alg: String(entry.alg) })
         continue
       }

@@ -114,7 +114,6 @@ describe('post-quantum token transport', () => {
 
   it('accepts the same token as an application/hdp-token+json request body', async () => {
     const { token, keys } = await tenHopToken()
-    const contentType = 'application/hdp-token+json'
     const body = JSON.stringify(token)
     let parsed: HdpToken | undefined
     let verified: Awaited<ReturnType<typeof verifyToken>> | undefined
@@ -125,7 +124,6 @@ describe('post-quantum token transport', () => {
       // Assertions below make a rejected body transport visible as a failed assertion.
     }
 
-    expect(contentType).toBe('application/hdp-token+json')
     expect(parsed).toEqual(token)
     expect(verified).toEqual({ valid: true, algorithmClass: 'composite' })
   })

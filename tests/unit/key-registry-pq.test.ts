@@ -46,13 +46,19 @@ describe('post-quantum KeyRegistry', () => {
           { kid: 'ed-key', alg: 'Ed25519', pub: Buffer.from(classical.publicKey).toString('base64url') },
           { kid: 'pq-key', alg: COMPOSITE, pub: Buffer.from(composite.publicKey).toString('base64url') },
           { kid: 'future-key', alg: 'ML-DSA-99', pub: 'ignored' },
+          { kid: 'constructor-key', alg: 'constructor', pub: Buffer.from(classical.publicKey).toString('base64url') },
+          { kid: 'to-string-key', alg: 'toString', pub: Buffer.from(classical.publicKey).toString('base64url') },
         ],
       } as any)
     } catch {
       // The assertion below identifies an unsupported mixed-algorithm document.
     }
 
-    expect(loaded).toEqual({ skipped: [{ kid: 'future-key', alg: 'ML-DSA-99' }] })
+    expect(loaded).toEqual({ skipped: [
+      { kid: 'future-key', alg: 'ML-DSA-99' },
+      { kid: 'constructor-key', alg: 'constructor' },
+      { kid: 'to-string-key', alg: 'toString' },
+    ] })
     expect(registry.resolve('ed-key')).toEqual(classical.publicKey)
     expect(registry.resolveEntry?.('pq-key')).toMatchObject({
       kid: 'pq-key',

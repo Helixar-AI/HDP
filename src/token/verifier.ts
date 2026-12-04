@@ -1,5 +1,5 @@
 import { ALGORITHMS, type AlgClass, type HdpAlg, type TrustedKey } from '../crypto/algorithms.js'
-import { verifyRoot, verifyHop } from '../crypto/verify.js'
+import { isCanonicalBase64url, verifyRoot, verifyHop } from '../crypto/verify.js'
 import { validateToken } from '../schema/validator.js'
 import { parseTokenJson } from '../transport/http.js'
 import { contentAddressedReference } from '../transport/token-reference.js'
@@ -114,9 +114,21 @@ function validateVerifierInput(input: unknown): { token?: HdpToken; error?: HdpE
   if (typeof signature.kid !== 'string' || typeof signature.value !== 'string') {
     return { error: schemaError('signature.kid and signature.value must be strings') }
   }
+  if (!isCanonicalBase64url(signature.value)) {
+    return { error: schemaError('signature.value must use canonical unpadded base64url') }
+  }
 
   const chain = candidate.chain
   if (!Array.isArray(chain)) return { error: schemaError('chain must be an array') }
+  for (let i = 0; i < chain.length; i++) {
+    const hop = chain[i]
+    if (!isRecord(hop) || typeof hop.hop_signature !== 'string') {
+      return { error: schemaError(`chain[${i}].hop_signature must be a string`) }
+    }
+    if (!isCanonicalBase64url(hop.hop_signature)) {
+      return { error: schemaError(`chain[${i}].hop_signature must use canonical unpadded base64url`) }
+    }
+  }
   const scope = candidate.scope
   if (!isRecord(scope)) return { error: schemaError('scope must be an object') }
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { canonicalizeFields } from '../../src/crypto/canonical.js'
 import { compositeSign } from '../../src/crypto/composite.js'
 import { generateKeyPair } from '../../src/crypto/keys.js'
+import { extendChain } from '../../src/chain/extender.js'
 import { TokenBuilder } from '../../src/token/builder.js'
 import { verifyPrincipalChain } from '../../src/token/multi-principal.js'
 import { issueToken } from '../../src/token/issuer.js'
@@ -91,11 +92,56 @@ function flipSignatureByte(value: string, byteIndex: number): string {
   return bytes.toString('base64url')
 }
 
+function changeUnusedTrailingBits(value: string): string {
+  const decodedLength = Buffer.from(value, 'base64url').length
+  const unusedBits = decodedLength % 3 === 1 ? 4 : decodedLength % 3 === 2 ? 2 : 0
+  if (unusedBits === 0) throw new Error('signature has no unused trailing bits')
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+  const mask = (1 << unusedBits) - 1
+  const lastIndex = alphabet.indexOf(value[value.length - 1])
+  const replacementIndex = (lastIndex & ~mask) | ((lastIndex + 1) & mask)
+  return `${value.slice(0, -1)}${alphabet[replacementIndex]}`
+}
+
 function trusted(keys: { alg: TrustedKey['alg']; publicKey: Uint8Array }, status: TrustedKey['status'] = 'active', kid?: string): TrustedKey {
   return { ...keys, status, ...(kid === undefined ? {} : { kid }) }
 }
 
 describe('post-quantum token verification', () => {
+  it.each(['0.1', '0.2'] as const)(
+    'rejects a root signature with noncanonical trailing bits in version %s at step 0',
+    async (version) => {
+      const { token, keys } = version === '0.1' ? await classicalToken() : await compositeToken()
+      const malformed = {
+        ...token,
+        signature: { ...token.signature, value: changeUnusedTrailingBits(token.signature.value) },
+      }
+
+      expectFailure(await verifyToken(malformed, { key: trusted(keys) }), 0, 'SCHEMA_INVALID')
+    },
+  )
+
+  it.each(['0.1', '0.2'] as const)(
+    'rejects a hop signature with noncanonical trailing bits in version %s at step 0',
+    async (version) => {
+      const { token, keys } = version === '0.1' ? await classicalToken() : await compositeToken()
+      const withHop = await extendChain(token, {
+        agent_id: 'canonicality-agent',
+        agent_type: 'sub-agent',
+        action_summary: 'recorded action',
+        parent_hop: 0,
+      }, keys.privateKey)
+      const malformed = {
+        ...withHop,
+        chain: withHop.chain.map((hop, index) => index === 0
+          ? { ...hop, hop_signature: changeUnusedTrailingBits(hop.hop_signature) }
+          : hop),
+      }
+
+      expectFailure(await verifyToken(malformed, { key: trusted(keys) }), 0, 'SCHEMA_INVALID')
+    },
+  )
+
   it('rejects registered algorithm and version confusion at step 1', async () => {
     const ed = await classicalToken()
     const composite = await compositeToken()
