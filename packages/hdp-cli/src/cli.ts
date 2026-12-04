@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * hdp-validate — HDP token validator CLI
  *

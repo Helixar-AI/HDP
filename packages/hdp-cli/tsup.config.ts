@@ -5,7 +5,4 @@ export default defineConfig({
   format: ['esm'],
   splitting: false,
   noExternal: ['@helixar_ai/hdp'],
-  banner: {
-    js: '#!/usr/bin/env node',
-  },
 })

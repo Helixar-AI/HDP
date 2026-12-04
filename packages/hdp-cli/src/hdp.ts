@@ -1,7 +1,19 @@
+#!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
 
 import { randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync, chmodSync } from 'node:fs'
+import {
+  closeSync,
+  constants,
+  fchmodSync,
+  fsyncSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import {
   ALGORITHMS,
   exportPrivateKey,
@@ -42,6 +54,11 @@ function parseArgs(args: string[]): ParsedArgs {
       continue
     }
     const name = arg.slice(2)
+    if (name === 'force') {
+      if (options.has(name)) throw new UsageError('option --force was provided more than once')
+      options.set(name, 'true')
+      continue
+    }
     const value = args[i + 1]
     if (!name || value === undefined || value.startsWith('--')) {
       throw new UsageError(`missing value for ${arg}`)
@@ -155,16 +172,57 @@ function trustedKey(pub: string, alg: HdpAlg, status: TrustedKey['status']): Tru
   }
 }
 
-function writeKeyFile(path: string, value: Record<string, unknown>): void {
+function writeExclusiveFile(path: string, serialized: string): void {
+  const fd = openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600)
+  let complete = false
+  try {
+    fchmodSync(fd, 0o600)
+    writeFileSync(fd, serialized, 'utf8')
+    fsyncSync(fd)
+    complete = true
+  } finally {
+    closeSync(fd)
+    if (!complete) {
+      try {
+        unlinkSync(path)
+      } catch {
+        // Preserve the file write error.
+      }
+    }
+  }
+}
+
+function writeKeyFile(path: string, value: Record<string, unknown>, force: boolean): void {
   const serialized = `${JSON.stringify(value, null, 2)}\n`
-  writeFileSync(path, serialized, { encoding: 'utf8', mode: 0o600 })
-  chmodSync(path, 0o600)
+  if (!force) {
+    try {
+      writeExclusiveFile(path, serialized)
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST') {
+        throw new UsageError(`output file '${path}' already exists; pass --force to replace it`)
+      }
+      throw error
+    }
+  } else {
+    const temporaryPath = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`)
+    try {
+      writeExclusiveFile(temporaryPath, serialized)
+      renameSync(temporaryPath, path)
+    } catch (error) {
+      try {
+        unlinkSync(temporaryPath)
+      } catch {
+        // Preserve the file write or rename error.
+      }
+      throw error
+    }
+  }
   console.log(`Wrote key file: ${path}`)
 }
 
 async function keygen(args: string[]): Promise<number> {
   const { options, positionals } = parseArgs(args)
-  rejectUnknownOptions(options, ['alg', 'kid', 'out', 'format'])
+  rejectUnknownOptions(options, ['alg', 'kid', 'out', 'format', 'force'])
   if (positionals.length !== 0) throw new UsageError('keygen does not accept a token path')
   const alg = parseAlg(requiredOption(options, 'alg'))
   const out = requiredOption(options, 'out')
@@ -183,14 +241,14 @@ async function keygen(args: string[]): Promise<number> {
       x: exportPublicKey(keys.publicKey),
       d: exportPrivateKey(keys.privateKey),
       kid,
-    })
+    }, options.has('force'))
   } else {
     writeKeyFile(out, {
       alg,
       kid,
       pub: exportPublicKey(keys.publicKey),
       priv: exportPrivateKey(keys.privateKey),
-    })
+    }, options.has('force'))
   }
   return 0
 }
