@@ -6,13 +6,31 @@ build-backend = "hatchling.build"
 [project]
 name = "hdp-core-py"
 version = "0.1.0"
-description = "Python reference implementation of HDP token signing and verification"
+description = "Python signing and verification for HDP protocol versions 0.1 and 0.2"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Helixar AI" }]
+keywords = ["HDP", "human delegation provenance", "cryptography", "Ed25519", "ML-DSA"]
 requires-python = ">=3.10"
 dependencies = [
   "cryptography==51.0.0",
   "jcs==0.3.0",
   "jsonschema==4.26.0",
 ]
+classifiers = [
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Security :: Cryptography",
+]
+
+[project.urls]
+Homepage = "https://github.com/Helixar-AI/HDP"
+Repository = "https://github.com/Helixar-AI/HDP"
+Documentation = "https://github.com/Helixar-AI/HDP/blob/main/docs/pq-migration.md"
+Issues = "https://github.com/Helixar-AI/HDP/issues"
 
 [project.optional-dependencies]
 dev = ["pytest==9.2.0"]
@@ -21,4 +39,4 @@ dev = ["pytest==9.2.0"]
 packages = ["src/hdp_core"]
 
 [tool.hatch.build]
-include = ["src/hdp_core/**/*.py", "src/hdp_core/token.schema.json"]
+include = ["README.md", "src/hdp_core/**/*.py", "src/hdp_core/token.schema.json"]
