@@ -1,0 +1,101 @@
+{
+  "license": "Apache-2.0",
+  "sizes": [
+    {
+      "alg": "Ed25519",
+      "hops": 0,
+      "jsonBytes": 691,
+      "headerBytes": 922
+    },
+    {
+      "alg": "Ed25519",
+      "hops": 1,
+      "jsonBytes": 955,
+      "headerBytes": 1274
+    },
+    {
+      "alg": "Ed25519",
+      "hops": 3,
+      "jsonBytes": 1485,
+      "headerBytes": 1980
+    },
+    {
+      "alg": "Ed25519",
+      "hops": 10,
+      "jsonBytes": 3341,
+      "headerBytes": 4455
+    },
+    {
+      "alg": "ML-DSA-65-Ed25519",
+      "hops": 0,
+      "jsonBytes": 5113,
+      "headerBytes": 6818
+    },
+    {
+      "alg": "ML-DSA-65-Ed25519",
+      "hops": 1,
+      "jsonBytes": 9789,
+      "headerBytes": 13052
+    },
+    {
+      "alg": "ML-DSA-65-Ed25519",
+      "hops": 3,
+      "jsonBytes": 19143,
+      "headerBytes": 25524
+    },
+    {
+      "alg": "ML-DSA-65-Ed25519",
+      "hops": 10,
+      "jsonBytes": 51883,
+      "headerBytes": 69178
+    },
+    {
+      "alg": "ML-DSA-87-ES384",
+      "hops": 0,
+      "jsonBytes": {
+        "min": 6793,
+        "max": 6921
+      },
+      "headerBytes": {
+        "min": 9058,
+        "max": 9228
+      }
+    },
+    {
+      "alg": "ML-DSA-87-ES384",
+      "hops": 1,
+      "jsonBytes": {
+        "min": 13151,
+        "max": 13407
+      },
+      "headerBytes": {
+        "min": 17535,
+        "max": 17876
+      }
+    },
+    {
+      "alg": "ML-DSA-87-ES384",
+      "hops": 3,
+      "jsonBytes": {
+        "min": 25869,
+        "max": 26381
+      },
+      "headerBytes": {
+        "min": 34492,
+        "max": 35175
+      }
+    },
+    {
+      "alg": "ML-DSA-87-ES384",
+      "hops": 10,
+      "jsonBytes": {
+        "min": 70383,
+        "max": 71791
+      },
+      "headerBytes": {
+        "min": 93844,
+        "max": 95722
+      }
+    }
+  ]
+}
