@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest'
+import { p384 } from '@noble/curves/nist.js'
 import { canonicalizeFields } from '../../src/crypto/canonical.js'
-import { compositeSign } from '../../src/crypto/composite.js'
+import { compositeSign, compositeVerify } from '../../src/crypto/composite.js'
+import { signRoot } from '../../src/crypto/sign.js'
 import { generateKeyPair } from '../../src/crypto/keys.js'
+import { InMemoryTokenStore } from '../../src/transport/store.js'
+import { resolveToken, storeTokenByReference } from '../../src/transport/reference.js'
 import { extendChain } from '../../src/chain/extender.js'
 import { TokenBuilder } from '../../src/token/builder.js'
 import { verifyPrincipalChain } from '../../src/token/multi-principal.js'
@@ -10,15 +14,20 @@ import { issueToken } from '../../src/token/issuer.js'
 import { issueSupersedingToken } from '../../src/token/reauth.js'
 import { auditToken, verifyToken } from '../../src/token/verifier.js'
 import type { HdpToken } from '../../src/types/token.js'
-import type { TrustedKey } from '../../src/crypto/algorithms.js'
+import { ALGORITHMS, type TrustedKey } from '../../src/crypto/algorithms.js'
+import katData from '../vectors/pq/composite-kat.json'
 
 const COMPOSITE = 'ML-DSA-65-Ed25519' as const
+const ES384 = 'ML-DSA-87-ES384' as const
+const ES384_ML_DSA_SIGNATURE_LENGTH = 4627
+const P384_ORDER = BigInt('0xffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973')
 const SCOPE = {
   intent: 'verify a token',
   data_classification: 'internal' as const,
   network_egress: false,
   persistence: false,
 }
+const ES384_KAT = katData.vectors.find(({ alg }) => alg === ES384)!
 
 function expectFailure(
   result: Awaited<ReturnType<typeof verifyToken>>,
@@ -63,6 +72,41 @@ async function compositeToken(kid = 'composite-key') {
     signature: { alg: COMPOSITE, kid, value: Buffer.from(signature).toString('base64url') },
   } as HdpToken
   return { token, keys }
+}
+
+function fromBase64url(value: string): Uint8Array {
+  return new Uint8Array(Buffer.from(value, 'base64url'))
+}
+
+async function es384Token(kid = 'es384-key') {
+  const privateKey = fromBase64url(ES384_KAT.privateKey)
+  const publicKey = fromBase64url(ES384_KAT.publicKey)
+  const unsigned = new TokenBuilder('pq-session')
+    .principal({ id: 'principal', id_type: 'opaque' })
+    .scope({ ...SCOPE })
+    .alg(ES384)
+    .fixed({ tokenId: '550e8400-e29b-41d4-a716-446655440004', now: 1000 })
+    .expiresInMs(60_000)
+    .build()
+  let signature: Awaited<ReturnType<typeof signRoot>> | undefined
+  try {
+    signature = await signRoot(unsigned, privateKey, kid, ES384, { deterministic: true })
+  } catch {
+    return undefined
+  }
+  return {
+    token: { ...unsigned, signature } as HdpToken,
+    keys: { alg: ES384, privateKey, publicKey },
+  }
+}
+
+function withEs384Scalar(signature: Uint8Array, s: bigint): Uint8Array {
+  const parsed = p384.Signature.fromBytes(signature.subarray(ES384_ML_DSA_SIGNATURE_LENGTH), 'der')
+  const der = new p384.Signature(parsed.r, s).toBytes('der')
+  return new Uint8Array([
+    ...signature.subarray(0, ES384_ML_DSA_SIGNATURE_LENGTH),
+    ...der,
+  ])
 }
 
 async function addCompositeHop(token: HdpToken, privateKey: Uint8Array, action: string): Promise<HdpToken> {
@@ -403,23 +447,115 @@ describe('post-quantum token verification', () => {
     }), 2, 'KEY_ALGORITHM_MISMATCH')
   })
 
-  it('rejects a registered algorithm that is not implemented before key lookup', async () => {
-    const token = {
-      hdp: '0.2',
-      header: {
-        token_id: '550e8400-e29b-41d4-a716-446655440001',
-        issued_at: 1000,
-        expires_at: 2000,
-        session_id: 'pq-session',
-        version: '0.2',
-      },
-      principal: { id: 'principal', id_type: 'opaque' },
-      scope: SCOPE,
+  it('rejects an unimplemented registered algorithm before key lookup with a test-only registry override', async () => {
+    const issued = await es384Token()
+    expect(issued).toBeDefined()
+    if (!issued) return
+
+    const wasImplemented = ALGORITHMS[ES384].implemented
+    ALGORITHMS[ES384].implemented = false
+    try {
+      expectFailure(await verifyToken(issued.token, {}), 2, 'ALGORITHM_NOT_ACCEPTED')
+    } finally {
+      ALGORITHMS[ES384].implemented = wasImplemented
+    }
+  })
+
+  it('round-trips a valid ES384 token', async () => {
+    const issued = await es384Token()
+    expect(issued).toBeDefined()
+    if (!issued) return
+
+    expect(await verifyToken(issued.token, {
+      key: trusted(issued.keys, 'active', issued.token.signature.kid),
+    })).toEqual({ valid: true, algorithmClass: 'composite' })
+  })
+
+  it('rejects a valid high-S ES384 root signature at step 2', async () => {
+    const issued = await es384Token()
+    expect(issued).toBeDefined()
+    if (!issued) return
+
+    const signature = fromBase64url(issued.token.signature.value)
+    const derSignature = signature.subarray(ES384_ML_DSA_SIGNATURE_LENGTH)
+    const parsed = p384.Signature.fromBytes(derSignature, 'der')
+    expect(parsed.hasHighS()).toBe(false)
+    const highSignature = withEs384Scalar(signature, P384_ORDER - parsed.s)
+    expect(p384.Signature.fromBytes(
+      highSignature.subarray(ES384_ML_DSA_SIGNATURE_LENGTH),
+      'der',
+    ).hasHighS()).toBe(true)
+    const rootPayload = {
+      hdp: issued.token.hdp,
+      header: issued.token.header,
+      principal: issued.token.principal,
+      scope: issued.token.scope,
       chain: [],
-      signature: { alg: 'ML-DSA-87-ES384', kid: 'unimplemented', value: 'A'.repeat(6180) },
+    }
+    const message = new TextEncoder().encode(canonicalizeFields(rootPayload as any))
+    expect(compositeVerify(ES384, issued.keys.publicKey, message, 'hdp/0.2/root', highSignature))
+      .toBe(true)
+    expect(compositeVerify(
+      ES384,
+      issued.keys.publicKey,
+      message,
+      'hdp/0.2/root',
+      highSignature,
+      { requireLowS: true },
+    )).toBe(false)
+
+    const highSToken = {
+      ...issued.token,
+      signature: { ...issued.token.signature, value: Buffer.from(highSignature).toString('base64url') },
+    }
+    expectFailure(await verifyToken(highSToken, {
+      key: trusted(issued.keys, 'active', issued.token.signature.kid),
+    }), 2, 'SIGNATURE_INVALID')
+  })
+
+  it('rejects ES384 signature lengths 4,634 and 4,732 at step 0', async () => {
+    const issued = await es384Token()
+    expect(issued).toBeDefined()
+    if (!issued) return
+
+    const signature = fromBase64url(issued.token.signature.value)
+    const tooShort = signature.subarray(0, 4634)
+    const tooLong = new Uint8Array(4732)
+    tooLong.set(signature.subarray(0, Math.min(signature.length, tooLong.length)))
+    const shortToken = {
+      ...issued.token,
+      signature: { ...issued.token.signature, value: Buffer.from(tooShort).toString('base64url') },
+    }
+    const longToken = {
+      ...issued.token,
+      signature: { ...issued.token.signature, value: Buffer.from(tooLong).toString('base64url') },
+    }
+    const key = trusted(issued.keys, 'active', issued.token.signature.kid)
+
+    expectFailure(await verifyToken(shortToken, { key }), 0, 'SCHEMA_INVALID')
+    expectFailure(await verifyToken(longToken, { key }), 0, 'SCHEMA_INVALID')
+  })
+
+  it('round-trips an ES384 token through a sha384 reference', async () => {
+    const issued = await es384Token()
+    expect(issued).toBeDefined()
+    if (!issued) return
+
+    let reference: string | undefined
+    let resolved: HdpToken | null | undefined
+    const store = new InMemoryTokenStore()
+    try {
+      reference = await storeTokenByReference(store, issued.token, 'sha384')
+      resolved = await resolveToken(store, reference)
+    } catch {
+      // Assertions below make an invalid reference round-trip visible.
     }
 
-    expectFailure(await verifyToken(token, {}), 2, 'ALGORITHM_NOT_ACCEPTED')
+    expect(reference).toMatch(/^sha384:[A-Za-z0-9_-]{64}$/)
+    expect(resolved).toEqual(issued.token)
+    expect(await verifyToken(resolved, {
+      key: trusted(issued.keys, 'active', issued.token.signature.kid),
+    })).toEqual({ valid: true, algorithmClass: 'composite' })
   })
 
   it('accepts a composite token under strict policy when its key is retired', async () => {

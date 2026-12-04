@@ -2,8 +2,9 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import * as ed from '@noble/ed25519'
+import { p384 } from '@noble/curves/nist.js'
 import { sha512 } from '@noble/hashes/sha2.js'
-import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js'
+import { ml_dsa65, ml_dsa87 } from '@noble/post-quantum/ml-dsa.js'
 import { vi } from 'vitest'
 import { ALGORITHMS, type HdpAlg } from '../../../src/crypto/algorithms.js'
 import { canonicalizeFields } from '../../../src/crypto/canonical.js'
@@ -21,14 +22,18 @@ const ISSUED_AT = Date.parse('2026-12-04T12:00:00.000Z')
 const EXPIRES_AT = Date.parse('2026-12-05T12:00:00.000Z')
 const SESSION_ID = 'sess-20261204-pq01'
 const COMPOSITE_KID = 'alice-signing-key-v2'
+const ES384_KID = 'alice-signing-key-v3'
 const ED25519_KID = 'alice-signing-key-v1'
 const ED25519_ORDER = 2n ** 252n + 27742317777372353535851937790883648493n
 const ED25519_IDENTITY = Uint8Array.from([1, ...new Array(31).fill(0)])
 const HOP_COUNTS = [0, 1, 3, 10] as const
 const POSITIVE_COUNTS = [0, 1, 3] as const
 const COMPONENT_SEED = Uint8Array.from({ length: 32 }, (_, index) => index + 1)
+const ES384_ML_DSA_SEED = Uint8Array.from({ length: 32 }, (_, index) => index + 0x41)
+const ES384_P384_SEED = Uint8Array.from({ length: 72 }, (_, index) => index + 0x81)
 const ED25519_SIZE_SEED = Uint8Array.from({ length: 32 }, (_, index) => index + 0x21)
 const LIBRARY_VERSIONS = {
+  '@noble/curves': '2.4.0',
   '@noble/ed25519': '3.0.1',
   '@noble/hashes': '2.4.0',
   '@noble/post-quantum': '0.7.1',
@@ -153,6 +158,22 @@ function fixtureKey(alg: HdpAlg): KeyMaterial {
       kid: COMPOSITE_KID,
     }
   }
+  if (alg === ES384) {
+    const mldsa = ml_dsa87.keygen(ES384_ML_DSA_SEED)
+    const { secretKey: tradSK } = p384.keygen(ES384_P384_SEED)
+    const tradPK = p384.getPublicKey(tradSK, false)
+    const ecPrivateKey = concatBytes(
+      Uint8Array.from([0x30, 0x3e, 0x02, 0x01, 0x01, 0x04, 0x30]),
+      tradSK,
+      Uint8Array.from([0xa0, 0x07, 0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x22]),
+    )
+    return {
+      alg,
+      secretKey: concatBytes(ES384_ML_DSA_SEED, ecPrivateKey),
+      publicKey: concatBytes(mldsa.publicKey, tradPK),
+      kid: ES384_KID,
+    }
+  }
   throw new Error(`No fixed key fixture for ${alg}`)
 }
 
@@ -268,7 +289,7 @@ function sizeRows(snapshotsByAlg: Map<HdpAlg, Map<number, HdpToken>>): SizeRow[]
 }
 
 function computedEs384Sizes(signatureBytes: number): Map<number, { jsonBytes: number; headerBytes: number }> {
-  const keyId = COMPOSITE_KID
+  const keyId = ES384_KID
   const encodedLength = Math.ceil((signatureBytes * 4) / 3)
   const value = 'A'.repeat(encodedLength)
   const unsigned = unsignedToken(ES384)
@@ -316,16 +337,6 @@ async function buildNegativeCases(
     ...edZero,
     signature: { ...edZero.signature, alg: 'HS256' },
   } as unknown as HdpToken
-  const algorithmNotImplemented = {
-    ...compositeZero,
-    signature: { kid: 'unimplemented-key', alg: ES384, value: 'A'.repeat(6180) },
-  } as unknown as HdpToken
-  const es384Key = {
-    alg: ES384,
-    secretKey: new Uint8Array(0),
-    publicKey: new Uint8Array(ALGORITHMS[ES384].publicKeyLength),
-    kid: 'unimplemented-key',
-  }
   const rootSignatureFailure = {
     ...edZero,
     signature: { ...edZero.signature, value: alteredSignature(edZero.signature.value) },
@@ -420,9 +431,6 @@ async function buildNegativeCases(
     }),
     vectorCase('neg-key-algorithm-mismatch', compositeZero, edKey, {
       valid: false, failedStep: 2, errorCode: 'KEY_ALGORITHM_MISMATCH',
-    }),
-    vectorCase('neg-algorithm-not-implemented', algorithmNotImplemented, es384Key, {
-      valid: false, failedStep: 2, errorCode: 'ALGORITHM_NOT_ACCEPTED',
     }),
     vectorCase('neg-policy-rejection', edZero, edKey, {
       valid: false, failedStep: 2, errorCode: 'ALGORITHM_NOT_ACCEPTED',

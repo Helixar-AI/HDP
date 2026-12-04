@@ -68,6 +68,9 @@ const EXPECTED_VECTOR_IDS = [
   'pos-ML-DSA-65-Ed25519-0',
   'pos-ML-DSA-65-Ed25519-1',
   'pos-ML-DSA-65-Ed25519-3',
+  'pos-ML-DSA-87-ES384-0',
+  'pos-ML-DSA-87-ES384-1',
+  'pos-ML-DSA-87-ES384-3',
   'neg-schema-invalid',
   'neg-unsupported-version',
   'neg-version-mismatch',
@@ -75,7 +78,6 @@ const EXPECTED_VECTOR_IDS = [
   'neg-unregistered-algorithm',
   'neg-no-trusted-key',
   'neg-key-algorithm-mismatch',
-  'neg-algorithm-not-implemented',
   'neg-policy-rejection',
   'neg-root-signature-failure',
   'neg-hop-structure-failure',
@@ -104,6 +106,15 @@ const EXPECTED_SIZE_ROWS: SizeRow[] = [
   { alg: 'ML-DSA-87-ES384', hops: 3, jsonBytes: { min: 25869, max: 26381 }, headerBytes: { min: 34492, max: 35175 } },
   { alg: 'ML-DSA-87-ES384', hops: 10, jsonBytes: { min: 70383, max: 71791 }, headerBytes: { min: 93844, max: 95722 } },
 ]
+
+function expectWithinRange(actual: number, expected: number | { min: number; max: number }): void {
+  if (typeof expected === 'number') {
+    expect(actual).toBe(expected)
+    return
+  }
+  expect(actual).toBeGreaterThanOrEqual(expected.min)
+  expect(actual).toBeLessThanOrEqual(expected.max)
+}
 
 function concatBytes(...parts: Uint8Array[]): Uint8Array {
   const bytes = new Uint8Array(parts.reduce((length, part) => length + part.length, 0))
@@ -245,6 +256,26 @@ describe('post-quantum token vectors', () => {
       vi.setSystemTime(ISSUED_AT)
       const generated = await generateArtifacts()
       expect(generated.sizes).toEqual(EXPECTED_SIZE_ROWS)
+
+      const es384Cases = generated.cases.filter((vector) => vector.alg === 'ML-DSA-87-ES384')
+      expect(es384Cases.map(({ id }) => id)).toEqual([
+        'pos-ML-DSA-87-ES384-0',
+        'pos-ML-DSA-87-ES384-1',
+        'pos-ML-DSA-87-ES384-3',
+      ])
+      for (const vector of es384Cases) {
+        const hops = Number(vector.id.split('-').at(-1))
+        const expected = EXPECTED_SIZE_ROWS.find((row) => row.alg === 'ML-DSA-87-ES384' && row.hops === hops)!
+        const canonical = canonicalizeFields(vector.token as unknown as Record<string, unknown>)
+        const jsonBytes = Buffer.byteLength(canonical, 'utf8')
+        const headerBytes = Buffer.from(canonical, 'utf8').toString('base64url').length
+        expectWithinRange(jsonBytes, expected.jsonBytes)
+        expectWithinRange(headerBytes, expected.headerBytes)
+        expectWithinRange(
+          Buffer.from(vector.token.signature.value, 'base64url').length,
+          { min: 4635, max: 4731 },
+        )
+      }
     } finally {
       vi.useRealTimers()
     }
