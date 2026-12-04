@@ -1,0 +1,145 @@
+{
+  "$comment": "SPDX-License-Identifier: Apache-2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helixar.ai/labs/hdp/schema/0.1/token.json",
+  "title": "HDP Token",
+  "description": "HDP token schema for protocol versions 0.1 and 0.2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["hdp", "header", "principal", "scope", "chain", "signature"],
+  "properties": {
+    "hdp": { "type": "string" },
+    "header": {
+      "type": "object",
+      "required": ["token_id", "issued_at", "expires_at", "session_id", "version"],
+      "properties": {
+        "token_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+        },
+        "issued_at": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "expires_at": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "session_id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string" },
+        "parent_token_id": { "type": "string", "format": "uuid" }
+      }
+    },
+    "principal": {
+      "type": "object",
+      "required": ["id", "id_type"],
+      "properties": {
+        "id": { "type": "string" },
+        "id_type": {
+          "type": "string",
+          "anyOf": [
+            { "enum": ["email", "uuid", "did", "poh", "opaque"] },
+            { "pattern": "^x-.+$" }
+          ]
+        },
+        "poh_credential": { "type": "string" },
+        "display_name": { "type": "string" },
+        "metadata": { "type": "object" }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "required": ["intent", "data_classification", "network_egress", "persistence"],
+      "properties": {
+        "intent": { "type": "string" },
+        "authorized_tools": { "type": "array", "items": { "type": "string" } },
+        "authorized_resources": { "type": "array", "items": { "type": "string" } },
+        "data_classification": {
+          "type": "string",
+          "enum": ["public", "internal", "confidential", "restricted"]
+        },
+        "network_egress": { "type": "boolean" },
+        "persistence": { "type": "boolean" },
+        "max_hops": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "constraints": { "type": "array" },
+        "extensions": { "type": "object" }
+      }
+    },
+    "chain": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["seq", "agent_id", "agent_type", "timestamp", "action_summary", "parent_hop", "hop_signature"],
+        "properties": {
+          "seq": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "agent_id": { "type": "string" },
+          "agent_type": { "type": "string" },
+          "agent_fingerprint": { "type": "string" },
+          "timestamp": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "action_summary": { "type": "string" },
+          "parent_hop": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "hop_signature": { "type": "string" }
+        }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": ["alg", "kid", "value"],
+      "properties": {
+        "alg": { "type": "string" },
+        "kid": { "type": "string", "minLength": 1 },
+        "value": { "type": "string" },
+        "signed_fields": {
+          "type": "array",
+          "deprecated": true,
+          "prefixItems": [{ "const": "header" }, { "const": "principal" }, { "const": "scope" }],
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "signature": {
+            "properties": {
+              "alg": { "not": { "enum": ["Ed25519", "ML-DSA-65-Ed25519", "ML-DSA-87-ES384"] } }
+            },
+            "required": ["alg"]
+          }
+        },
+        "required": ["signature"]
+      },
+      "then": {
+        "properties": {
+          "signature": { "properties": { "value": { "pattern": "^[A-Za-z0-9_-]+$" } } },
+          "chain": { "items": { "properties": { "hop_signature": { "pattern": "^[A-Za-z0-9_-]+$" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "signature": { "properties": { "alg": { "const": "Ed25519" } } } } },
+      "then": {
+        "properties": {
+          "signature": { "properties": { "value": { "pattern": "^[A-Za-z0-9_-]{86}$" } } },
+          "chain": { "items": { "properties": { "hop_signature": { "pattern": "^[A-Za-z0-9_-]{86}$" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "signature": { "properties": { "alg": { "const": "ML-DSA-65-Ed25519" } } } } },
+      "then": {
+        "properties": {
+          "signature": { "properties": { "value": { "pattern": "^[A-Za-z0-9_-]{4498}$" } } },
+          "chain": { "items": { "properties": { "hop_signature": { "pattern": "^[A-Za-z0-9_-]{4498}$" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "signature": { "properties": { "alg": { "const": "ML-DSA-87-ES384" } } } } },
+      "then": {
+        "properties": {
+          "signature": { "properties": { "value": { "pattern": "^[A-Za-z0-9_-]{6180,6308}$" } } },
+          "chain": { "items": { "properties": { "hop_signature": { "pattern": "^[A-Za-z0-9_-]{6180,6308}$" } } } }
+        }
+      }
+    }
+  ]
+}

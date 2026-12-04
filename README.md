@@ -1,11 +1,11 @@
 <div align="center">
 
-# HDP — Human Delegation Provenance Protocol
+# HDP: Human Delegation Provenance Protocol
 
 **A cryptographic chain-of-custody protocol for agentic AI systems.**
 _Signed delegation context and agent activity, preserved for audit._
 
-<img src="docs/assets/hdp.png" alt="HDP — Human Delegation Provenance Protocol" width="100%"/>
+<img src="docs/assets/hdp.png" alt="HDP: Human Delegation Provenance Protocol" width="100%"/>
 
 <br/>
 
@@ -35,7 +35,7 @@ _Signed delegation context and agent activity, preserved for audit._
 
 <br/>
 
-<img src="docs/assets/chain.png" alt="HDP delegation chain — cryptographic audit trail for AI agents" width="100%"/>
+<img src="docs/assets/chain.png" alt="HDP delegation chain: cryptographic audit trail for AI agents" width="100%"/>
 
 </div>
 
@@ -45,13 +45,13 @@ _Signed delegation context and agent activity, preserved for audit._
 
 HDP (Human Delegation Provenance) is an open protocol that captures, structures, cryptographically signs, and verifies records of human delegation context in agentic AI systems.
 
-When a person delegates a task to an AI agent, and that agent delegates to another agent, HDP creates a tamper-evident chain from the issuer's signed statement to the activity each hop records. The full trail is encoded in a compact, self-contained token signed with Ed25519 and canonicalized with RFC 8785. Integrity verification is fully offline and uses the issuer's public key; it does not depend on the current time, a session, or verifier state.
+When a person delegates a task to an AI agent, and that agent delegates to another agent, HDP creates a tamper-evident chain from the issuer's signed statement to the activity each hop records. The full trail is encoded in a compact, self-contained token. HDP 0.1 uses Ed25519; HDP 0.2 uses registered composite signatures. Tokens are canonicalized with RFC 8785. Integrity verification uses the issuer's trusted key, including its public key, registered algorithm, and status, together with local policy. It makes no network call, no registry lookup, and no third-party contact; it does not depend on current time, session context, or verifier-local token revocation state.
 
 **Who it is for:** developers building AI agents with Grok/xAI, CrewAI, MCP servers, or any OpenAI-compatible API who need accountable, auditable records of delegation context and subsequent agent activity.
 
 **Boundary:** HDP is not an authorization protocol, capability, access token, or credential. A valid token proves that its signed record is authentic and intact; it does not grant access, prove that an action occurred, or show that a named delegate consented. Services must make authorization decisions using their own access-control system.
 
-**Standardization:** HDP is specified in the IETF individual Internet-Draft [draft-helixar-hdp-agentic-delegation](https://datatracker.ietf.org/doc/draft-helixar-hdp-agentic-delegation/) (Informational). This implementation follows [draft-helixar-hdp-agentic-delegation-03](https://datatracker.ietf.org/doc/html/draft-helixar-hdp-agentic-delegation-03). Draft -03 defines HDP as record-only: verification establishes record integrity, while each service makes action decisions through its own access control system. The v0.1 token structure and signature payloads are unchanged.
+**Standardization:** HDP is specified in the IETF individual Internet-Draft [draft-helixar-hdp-agentic-delegation](https://datatracker.ietf.org/doc/draft-helixar-hdp-agentic-delegation/) (Informational). HDP 0.1 follows draft -03, and HDP 0.2 composite algorithms and verification rules follow draft -04. Both versions define record-only semantics: verification establishes record integrity, while each service makes action decisions through its own access control system. The v0.1 token structure and signature payloads are unchanged.
 
 → [Protocol boundaries and audit semantics](./docs/audit-semantics.md)
 
@@ -63,17 +63,17 @@ When a person delegates a task to an AI agent, and that agent delegates to anoth
 
 | Package                                                | Registry                                                     | Language   | Framework             | Description                                                                |
 | ------------------------------------------------------ | ------------------------------------------------------------ | ---------- | --------------------- | -------------------------------------------------------------------------- |
-| [`@helixar_ai/hdp`](./src)                             | [npm](https://www.npmjs.com/package/@helixar_ai/hdp)         | TypeScript | Any                   | Core SDK — issue, extend, verify HDP tokens                                |
-| [`@helixar_ai/hdp-mcp`](./packages/hdp-mcp)            | [npm](https://www.npmjs.com/package/@helixar_ai/hdp-mcp)     | TypeScript | MCP                   | MCP middleware — attaches HDP to any MCP server                            |
-| [`@helixar_ai/hdp-physical`](./packages/hdp-physical)  | [npm](https://www.npmjs.com/package/@helixar_ai/hdp-physical) | TypeScript | Physical AI / Robotics | HDP-P guardrails — signs EDTs and blocks unsafe robot actions pre-execution |
-| [`hdp-physical`](./packages/hdp-physical-py)           | [PyPI](https://pypi.org/project/hdp-physical/)               | Python     | Physical AI / Robotics | HDP-P guardrails — Python SDK for EDT issuance and pre-execution checks     |
-| [`hdp-crewai`](./packages/hdp-crewai)                  | [PyPI](https://pypi.org/project/hdp-crewai/)                 | Python     | CrewAI                | CrewAI middleware — attaches HDP to any crew                               |
-| [`hdp-grok`](./packages/hdp-grok)                      | [PyPI](https://pypi.org/project/hdp-grok/)                   | Python     | Grok / xAI            | Grok middleware — attaches HDP to any xAI conversation                     |
-| [`hdp-autogen`](./packages/hdp-autogen)                | [PyPI](https://pypi.org/project/hdp-autogen/)                | Python     | AutoGen               | AutoGen middleware — attaches HDP to any AutoGen agent or GroupChat        |
-| [`hdp-agent-framework`](./packages/hdp-agent-framework) | [PyPI](https://pypi.org/project/hdp-agent-framework/)       | Python     | Microsoft agent-framework | agent-framework middleware — attaches HDP to any Agent or workflow    |
-| [`@helixar_ai/hdp-autogen`](./packages/hdp-autogen-ts) | [npm](https://www.npmjs.com/package/@helixar_ai/hdp-autogen) | TypeScript | AutoGen               | AutoGen middleware — HdpAgentWrapper + hdpMiddleware for AutoGen flows     |
-| [`hdp-langchain`](./packages/hdp-langchain)            | [PyPI](https://pypi.org/project/hdp-langchain/)              | Python     | LangChain / LangGraph | LangChain middleware — attaches HDP to any chain, agent, or LangGraph node |
-| [`llama-index-callbacks-hdp`](./packages/llama-index-callbacks-hdp) | [PyPI](https://pypi.org/project/llama-index-callbacks-hdp/) | Python | LlamaIndex | LlamaIndex integration — callback handler, instrumentation dispatcher, node postprocessor |
+| [`@helixar_ai/hdp`](./src)                             | [npm](https://www.npmjs.com/package/@helixar_ai/hdp)         | TypeScript | Any                   | Core SDK: issue, extend, verify HDP tokens                                |
+| [`@helixar_ai/hdp-mcp`](./packages/hdp-mcp)            | [npm](https://www.npmjs.com/package/@helixar_ai/hdp-mcp)     | TypeScript | MCP                   | MCP middleware: attaches HDP to any MCP server                            |
+| [`@helixar_ai/hdp-physical`](./packages/hdp-physical)  | [npm](https://www.npmjs.com/package/@helixar_ai/hdp-physical) | TypeScript | Physical AI / Robotics | HDP-P guardrails: signs EDTs and blocks unsafe robot actions pre-execution |
+| [`hdp-physical`](./packages/hdp-physical-py)           | [PyPI](https://pypi.org/project/hdp-physical/)               | Python     | Physical AI / Robotics | HDP-P guardrails: Python SDK for EDT issuance and pre-execution checks     |
+| [`hdp-crewai`](./packages/hdp-crewai)                  | [PyPI](https://pypi.org/project/hdp-crewai/)                 | Python     | CrewAI                | CrewAI middleware: attaches HDP to any crew                               |
+| [`hdp-grok`](./packages/hdp-grok)                      | [PyPI](https://pypi.org/project/hdp-grok/)                   | Python     | Grok / xAI            | Grok middleware: attaches HDP to any xAI conversation                     |
+| [`hdp-autogen`](./packages/hdp-autogen)                | [PyPI](https://pypi.org/project/hdp-autogen/)                | Python     | AutoGen               | AutoGen middleware: attaches HDP to any AutoGen agent or GroupChat        |
+| [`hdp-agent-framework`](./packages/hdp-agent-framework) | [PyPI](https://pypi.org/project/hdp-agent-framework/)       | Python     | Microsoft agent-framework | agent-framework middleware: attaches HDP to any Agent or workflow    |
+| [`@helixar_ai/hdp-autogen`](./packages/hdp-autogen-ts) | [npm](https://www.npmjs.com/package/@helixar_ai/hdp-autogen) | TypeScript | AutoGen               | AutoGen middleware: HdpAgentWrapper + hdpMiddleware for AutoGen flows     |
+| [`hdp-langchain`](./packages/hdp-langchain)            | [PyPI](https://pypi.org/project/hdp-langchain/)              | Python     | LangChain / LangGraph | LangChain middleware: attaches HDP to any chain, agent, or LangGraph node |
+| [`llama-index-callbacks-hdp`](./packages/llama-index-callbacks-hdp) | [PyPI](https://pypi.org/project/llama-index-callbacks-hdp/) | Python | LlamaIndex | LlamaIndex integration: callback handler, instrumentation dispatcher, node postprocessor |
 | [`hdp-llamaindex`](./packages/hdp-llamaindex)          | [PyPI](https://pypi.org/project/hdp-llamaindex/)             | Python     | LlamaIndex            | Metapackage. Install with `pip install hdp-llamaindex`. |
 
 ## Install
@@ -193,7 +193,7 @@ void main();
 
 ---
 
-## Quickstart — TypeScript
+## Quickstart: TypeScript
 
 Issue a root token, extend it through a delegation chain, verify it offline. Under 2 minutes.
 
@@ -345,7 +345,7 @@ import os
 from openai import OpenAI
 from hdp_grok import HdpMiddleware, get_hdp_tools
 
-# xAI API — OpenAI-compatible endpoint
+# xAI API: OpenAI-compatible endpoint
 client = OpenAI(
     api_key=os.environ["XAI_API_KEY"],
     base_url="https://api.x.ai/v1",
@@ -393,7 +393,7 @@ if token is not None:
 
 | Tool               | Required args  | What it does                                              |
 | ------------------ | -------------- | --------------------------------------------------------- |
-| `hdp_issue_token`  | —              | Signs a root token for the session and principal          |
+| `hdp_issue_token`  | `none`          | Signs a root token for the session and principal          |
 | `hdp_extend_chain` | `delegatee_id` | Appends a signed delegation hop (e.g. to a sub-agent)     |
 | `hdp_verify_token` | `token`        | Verifies the full chain using the middleware's public key |
 
@@ -444,7 +444,7 @@ task = Task(
     agent=researcher,
 )
 crew = Crew(agents=[researcher], tasks=[task])
-middleware.configure(crew)  # attach HDP — one line, zero crew changes
+middleware.configure(crew)  # attach HDP: one line, zero crew changes
 crew.kickoff()
 
 # Verify the full delegation chain offline
@@ -531,7 +531,7 @@ For compatibility, `strict=True` raises `ValueError` during middleware construct
 
 ## Microsoft agent-framework Integration
 
-`hdp-agent-framework` attaches HDP to any Microsoft agent-framework `Agent` via the native `ChatMiddleware` and function middleware protocols. A single `middleware.configure(agent)` call appends both middlewares to `agent.middleware` — no other changes required.
+`hdp-agent-framework` attaches HDP to any Microsoft agent-framework `Agent` via the native `ChatMiddleware` and function middleware protocols. A single `middleware.configure(agent)` call appends both middlewares to `agent.middleware`: no other changes required.
 
 ```python
 import asyncio
@@ -564,7 +564,7 @@ agent = Agent(
     name="sales_analyst",
     tools=[],
 )
-middleware.configure(agent)   # attaches chat + function middleware — one line
+middleware.configure(agent)   # attaches chat + function middleware: one line
 asyncio.run(agent.run("Analyse Q1 EMEA sales and write a summary."))
 
 token = middleware.export_token()
@@ -579,7 +579,7 @@ if token is not None:
 | 2 | **Recording depth** | `max_hops` caps the recorded chain. Agent-framework actions continue after the chain is full. |
 | 3 | **Recording failures** | Failures are logged as warnings and do not stop agents. |
 | 4 | **Verification** | `verify_chain(token, public_key)` checks integrity offline. `valid` covers integrity only; `recorded_after_period` lists hop sequence numbers at or after `expires_at`. |
-| 5 | **Agent integration** | `configure()` appends `HdpMiddleware` and `_function_middleware` to `agent.middleware` — idempotent, duck-typed, no hard dependency on agent-framework internals. |
+| 5 | **Agent integration** | `configure()` appends `HdpMiddleware` and `_function_middleware` to `agent.middleware`: idempotent, duck-typed, no hard dependency on agent-framework internals. |
 
 → [Full agent-framework integration docs](./packages/hdp-agent-framework/README.md)
 
@@ -591,7 +591,7 @@ For compatibility, `strict=True` raises `ValueError` during middleware construct
 
 `llama-index-callbacks-hdp` covers all three LlamaIndex hook points. The layers share the same ContextVar-backed session and can be active simultaneously.
 
-### Option 1 — Instrumentation dispatcher (recommended, LlamaIndex ≥0.10.20)
+### Option 1: Instrumentation dispatcher (recommended, LlamaIndex ≥0.10.20)
 
 ```python
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -609,10 +609,10 @@ HdpInstrumentationHandler.init(
     ),
     on_token_ready=lambda token: print(token["header"]["token_id"]),
 )
-# All subsequent LlamaIndex queries are now covered — no further changes required
+# All subsequent LlamaIndex queries are now covered: no further changes required
 ```
 
-### Option 2 — Legacy CallbackManager
+### Option 2: Legacy CallbackManager
 
 ```python
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -658,10 +658,10 @@ def verify_record(token_dict, public_key):
 | # | Consideration | Behaviour |
 |---|---|---|
 | 1 | **Hook coverage** | Instrumentation dispatcher captures `QueryStartEvent`, `AgentToolCallEvent`, `LLMChatStartEvent`, `QueryEndEvent`. Callback handler covers legacy `FUNCTION_CALL` and `LLM` events. |
-| 2 | **Shared session** | All three layers read/write the same `ContextVar` — a token issued by the instrumentation handler is visible to the node postprocessor in the same asyncio task. |
+| 2 | **Shared session** | All three layers read/write the same `ContextVar`: a token issued by the instrumentation handler is visible to the node postprocessor in the same asyncio task. |
 | 3 | **Scope observation** | Out-of-scope tool calls are recorded as findings; callbacks do not gate tool execution. |
 | 4 | **Data classification** | The postprocessor records a classification finding when configured and the chain has capacity; it returns the node so retrieval continues. |
-| 5 | **Observability overlap** | HDP complements Arize Phoenix and Langfuse — they observe runtime activity; HDP authenticates the issuer's delegation record and signed chain entries. |
+| 5 | **Observability overlap** | HDP complements Arize Phoenix and Langfuse: they observe runtime activity; HDP authenticates the issuer's delegation record and signed chain entries. |
 
 → [Full LlamaIndex integration docs](./packages/llama-index-callbacks-hdp/README.md)
 
@@ -671,29 +671,33 @@ For compatibility, `strict=True` and instrumentation `on_violation="raise"` rais
 
 ## Key Management
 
-HDP ships a `KeyRegistry` for `kid → publicKey` resolution and a well-known endpoint format for automated key distribution.
+See the [0.2 migration guide](./docs/pq-migration.md) for algorithm selection, verification policies, key rotation, and token transport.
+
+HDP ships a `KeyRegistry` for kid-to-public-key resolution and a well-known endpoint format for automated key distribution.
 
 ```typescript
 import { KeyRegistry, generateKeyPair, exportPublicKey } from "@helixar_ai/hdp";
 
 const registry = new KeyRegistry();
 
-const { publicKey: oldPublicKey } = await generateKeyPair();
-registry.register("signing-key-v1", oldPublicKey);
+const { publicKey: oldPublicKey, alg: oldAlg } = await generateKeyPair("Ed25519");
+registry.register("signing-key-v1", oldPublicKey, oldAlg);
 const exportedPub = exportPublicKey(oldPublicKey); // base64url string
 
 // Resolve the key ID read from token.signature.kid
 const kid = "signing-key-v1";
 const key = registry.resolve(kid); // Uint8Array | null
 
-// Stop publishing the old key for new resolution, then register the new key
+const { publicKey: newPublicKey, alg: newAlg } = await generateKeyPair("ML-DSA-65-Ed25519");
+registry.register("signing-key-v2", newPublicKey, newAlg);
+const stagedDoc = registry.exportWellKnown();
+// Make stagedDoc available to verifiers before issuing with the new key
+// After verifiers have the new key and issuance with the old key stops, remove the old key
 registry.revoke("signing-key-v1");
-const { publicKey: newPublicKey } = await generateKeyPair();
-registry.register("signing-key-v2", newPublicKey);
 
 // Export for /.well-known/hdp-keys.json
 const doc = registry.exportWellKnown();
-// → { keys: [{ kid, alg: 'Ed25519', pub: '<base64url>' }] }
+// → { keys: [{ kid, alg: 'ML-DSA-65-Ed25519', pub: '<base64url>' }] }
 ```
 
 | Environment       | Recommended storage                                        |
@@ -709,13 +713,15 @@ const doc = registry.exportWellKnown();
 
 ## Offline Verification
 
-`verifyToken()` verifies record integrity offline with the issuer's public key only. It does not inspect current time, session state, presenter identity, or token revocation state. Input validation is reported as API step 0; the five integrity steps are:
+`verifyToken()` verifies record integrity offline using the issuer's trusted key, including its public key, registered algorithm, and status, together with local policy. It makes no network call, no registry lookup, and no third-party contact. It does not inspect current time, session state, presenter identity, or token revocation state. Input validation is reported as API step 0; the five integrity steps are:
 
 1. Version check: recognized `hdp` value and matching `header.version`.
-2. Root signature verification over the canonical issuance record.
+2. Trusted-key and local-policy checks, followed by root signature verification over the canonical issuance record.
 3. Hop sequence and structure: `seq`, `parent_hop`, and nondecreasing timestamps.
 4. Hop signature verification in chain order.
 5. Recorded depth: `chain.length` does not exceed `scope.max_hops`, when defined.
+
+The following examples use backward-compatible HDP 0.1 `publicKey`-only verification options. HDP 0.2 verification supplies a trusted key with its registered algorithm and status, plus local policy.
 
 ```typescript
 import { generateKeyPair, issueToken, verifyToken } from "@helixar_ai/hdp";
@@ -799,7 +805,7 @@ console.log({
 
 `AuditReport` separates integrity, recording period, optional session comparison, linked-record relationship, and optional Proof-of-Humanity verification. Leave `linkedRecordRelationship` unset unless trusted application context establishes it; the report then uses `unknown` for a linked record.
 
-### Immutable token references
+### Write-once token references
 
 ```typescript
 import {
@@ -832,7 +838,7 @@ const extendedToken = await extendChain(token, {
   parent_hop: 0,
 }, privateKey);
 const store = new InMemoryTokenStore();
-const tokenIdRef = await storeToken(store, token); // immutable first snapshot
+const tokenIdRef = await storeToken(store, token); // write-once first snapshot
 const digestRef = await storeTokenByReference(store, extendedToken); // sha256:...
 const snapshot = await resolveToken(store, digestRef); // digest checked on resolution
 console.log({ token_id: snapshot?.header.token_id, reference: digestRef });
@@ -976,8 +982,8 @@ const auditEntry = buildAuditSafe(token); // token_id + intent + chain summary
 
 `verifyToken()` performs input validation as API step 0, then checks the five integrity steps in order:
 
-1. Version: `hdp` is recognized and equals `header.version`.
-2. Root signature: Ed25519 signature over the canonical issuance record.
+1. Version and algorithm registration: `hdp` is 0.1 or 0.2, equals `header.version`, and the algorithm is registered for that version.
+2. Root signature and policy: take the algorithm from the trusted key, check key and kid matches, apply local policy, then verify the root signature over the canonical issuance record.
 3. Hop structure: sequential `seq`, valid prior `parent_hop`, and nondecreasing timestamps.
 4. Hop signatures: every recorded hop signature verifies in chain order.
 5. Recorded depth: when `scope.max_hops` is defined, the chain does not exceed it.
@@ -988,9 +994,9 @@ Verification stops at the first failure and returns its `failedStep` and error. 
 
 ## Why Not IPP?
 
-The [Intent Provenance Protocol](https://datatracker.ietf.org/doc/html/draft-haberkamp-ipp-01) (draft-haberkamp-ipp-01) solves the same problem with different trade-offs. The critical difference: **IPP requires agents to poll a central revocation registry every 5 seconds**. If the registry is unreachable, agents cannot safely act. Every IPP token is also cryptographically anchored to `ipp.khsovereign.com/keys/founding_public.pem` — making fully self-sovereign deployment impossible.
+The [Intent Provenance Protocol](https://datatracker.ietf.org/doc/html/draft-haberkamp-ipp-01) (draft-haberkamp-ipp-01) solves the same problem with different trade-offs. The critical difference: **IPP requires agents to poll a central revocation registry every 5 seconds**. If the registry is unreachable, agents cannot safely act. Every IPP token is also cryptographically anchored to `ipp.khsovereign.com/keys/founding_public.pem`. This makes fully self-sovereign deployment impossible.
 
-HDP integrity verification is fully offline and requires only the trusted issuer public key. It does not use session context, current time, or verifier-local token-revocation state. No central registry, central endpoint, or third-party trust anchor is required for integrity verification.
+HDP integrity verification is fully offline and uses the issuer's trusted key, including its public key, registered algorithm, and status, together with local policy. It makes no network call, no registry lookup, and no third-party contact. It does not use session context, current time, or verifier-local token-revocation state. No central registry or central endpoint is required for integrity verification.
 
 → [Full technical comparison: COMPARISON.md](./COMPARISON.md)
 
@@ -1101,9 +1107,9 @@ git tag python/hdp-llamaindex/v0.2.0 && git push origin python/hdp-llamaindex/v0
 
 Pipeline: `test-hdp-llamaindex` → `vet-hdp-llamaindex` (ReleaseGuard) → `publish-hdp-llamaindex`
 
-### Artifact vetting — ReleaseGuard
+### Artifact vetting: ReleaseGuard
 
-Every artifact is scanned by [ReleaseGuard](https://github.com/Helixar-AI/ReleaseGuard) before it reaches PyPI or npm — checking for secrets, unexpected files, license compliance, and generating a CycloneDX SBOM. The exact vetted artifact is what gets published. If ReleaseGuard fails, the publish job never runs.
+ReleaseGuard scans artifacts for secrets, unexpected files, license compliance, and produces a CycloneDX SBOM. The local commands below build an artifact and run the scan.
 
 ```bash
 # Vet locally before tagging
@@ -1144,4 +1150,4 @@ For research publications, cite:
 
 ## License
 
-[Apache License 2.0](./LICENSE) — Helixar Limited
+[Apache License 2.0](./LICENSE): Helixar Limited

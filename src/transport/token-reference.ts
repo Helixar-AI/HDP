@@ -17,8 +17,7 @@ export class TokenReferenceIntegrityError extends Error {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const SHA256_PREFIX = 'sha256:'
-const SHA256_DIGEST_LENGTH = 32
+export type TokenReferenceHash = 'sha256' | 'sha384'
 
 /** Reject values that an object-to-JSON conversion would silently coerce. */
 function assertJsonRepresentation(value: unknown, path: string, ancestors: Set<object>): void {
@@ -101,11 +100,11 @@ export function snapshotToken(token: HdpToken): HdpToken {
   }
 }
 
-/** Compute `sha256:<unpadded-base64url(SHA-256(canonical-token))>`. */
-export function contentAddressedReference(token: HdpToken): string {
+/** Compute a SHA-256 or SHA-384 reference over the canonical token. */
+export function contentAddressedReference(token: HdpToken, hash: TokenReferenceHash = 'sha256'): string {
   const canonical = canonicalToken(token)
-  const digest = createHash('sha256').update(Buffer.from(canonical, 'utf8')).digest('base64url')
-  return `${SHA256_PREFIX}${digest}`
+  const digest = createHash(hash).update(Buffer.from(canonical, 'utf8')).digest('base64url')
+  return `${hash}:${digest}`
 }
 
 /** Backwards-friendly aliases for callers that prefer a shorter name. */
@@ -132,26 +131,28 @@ export function normalizeStoreKey(reference: string): string {
  * unpadded base64url.
  */
 export function parseContentAddressedReference(reference: string): string {
-  if (!reference.startsWith(SHA256_PREFIX)) {
-    throw new TokenReferenceIntegrityError('invalid content-addressed reference prefix')
-  }
+  const match = /^(sha256|sha384):([A-Za-z0-9_-]+)$/.exec(reference)
+  if (!match) throw new TokenReferenceIntegrityError('reference must use sha256 or sha384 content addressing')
 
-  const encodedDigest = reference.slice(SHA256_PREFIX.length)
-  if (!/^[A-Za-z0-9_-]{43}$/.test(encodedDigest)) {
-    throw new TokenReferenceIntegrityError('SHA-256 reference digest must be 32-byte unpadded base64url')
+  const hash = match[1] as TokenReferenceHash
+  const encodedDigest = match[2]
+  const digestLength = hash === 'sha256' ? 32 : 48
+  const encodedLength = hash === 'sha256' ? 43 : 64
+  if (encodedDigest.length !== encodedLength) {
+    throw new TokenReferenceIntegrityError(`${hash} reference digest must be ${digestLength}-byte unpadded base64url`)
   }
 
   const digestBytes = Buffer.from(encodedDigest, 'base64url')
-  if (digestBytes.length !== SHA256_DIGEST_LENGTH
+  if (digestBytes.length !== digestLength
     || digestBytes.toString('base64url') !== encodedDigest) {
-    throw new TokenReferenceIntegrityError('SHA-256 reference digest is not canonical')
+    throw new TokenReferenceIntegrityError(`${hash} reference digest is not canonical`)
   }
 
   return encodedDigest
 }
 
 export function isContentAddressedReference(reference: string): boolean {
-  return reference.startsWith(SHA256_PREFIX)
+  return reference.startsWith('sha256:') || reference.startsWith('sha384:')
 }
 
 export function canonicalTokensEqual(left: HdpToken, right: HdpToken): boolean {

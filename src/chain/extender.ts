@@ -43,7 +43,12 @@ export async function extendChain(
 
   // Sign over cumulative chain (including this hop) + root sig value
   const cumulativeForSigning = [...currentChain.map(h => ({ ...h })), unsignedHop]
-  const hopSig = await signHop(cumulativeForSigning as HopRecord[], token.signature.value, agentPrivateKey)
+  const hopSig = await signHop(
+    cumulativeForSigning as HopRecord[],
+    token.signature.value,
+    agentPrivateKey,
+    token.signature.alg,
+  )
   const signedHop: HopRecord = { ...unsignedHop, hop_signature: hopSig }
 
   const updatedChain = [...currentChain, signedHop]

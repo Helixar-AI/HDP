@@ -34,8 +34,8 @@ describe('issueSupersedingToken', () => {
     expect(superseding.header.issued_at).toBe(6_000)
     expect(superseding.header.expires_at).toBe(6_500)
     expect(superseding.chain).toEqual([])
-    expect(originalVerification).toEqual({ valid: true })
-    expect(supersedingVerification).toEqual({ valid: true })
+    expect(originalVerification).toEqual({ valid: true, algorithmClass: 'classical' })
+    expect(supersedingVerification).toEqual({ valid: true, algorithmClass: 'classical' })
   })
 
   it('inherits principal, scope, and session unless overridden', async () => {
@@ -114,6 +114,6 @@ describe('issueSupersedingToken', () => {
     const extended = await extendChain(superseding, {
       agent_id: 'subagent', agent_type: 'sub-agent', action_summary: 'continue analysis', parent_hop: 0,
     }, privateKey)
-    expect(await verifyToken(extended, { publicKey })).toEqual({ valid: true })
+    expect(await verifyToken(extended, { publicKey })).toEqual({ valid: true, algorithmClass: 'classical' })
   })
 })

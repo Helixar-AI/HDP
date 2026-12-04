@@ -43,6 +43,24 @@ export class HdpVersionMismatchError extends HdpError {
   }
 }
 
+export class HdpAlgorithmVersionMismatchError extends HdpError {
+  constructor(alg: string, version: string) {
+    super(`Algorithm '${alg}' is not registered for HDP version ${version}`, 'ALGORITHM_VERSION_MISMATCH')
+  }
+}
+
+export class HdpKeyAlgorithmMismatchError extends HdpError {
+  constructor(detail = 'no trusted key') {
+    super(`Trusted key mismatch: ${detail}`, 'KEY_ALGORITHM_MISMATCH')
+  }
+}
+
+export class HdpAlgorithmNotAcceptedError extends HdpError {
+  constructor(detail: string) {
+    super(`Algorithm not accepted: ${detail}`, 'ALGORITHM_NOT_ACCEPTED')
+  }
+}
+
 export class HdpSignatureInvalidError extends HdpError {
   constructor(detail: string) {
     super(`Signature invalid: ${detail}`, 'SIGNATURE_INVALID')

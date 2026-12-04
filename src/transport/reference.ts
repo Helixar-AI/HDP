@@ -31,7 +31,7 @@ export async function storeToken(
     : [reference]
 
   if (reference !== undefined) {
-    validateStorageReference(reference, snapshot, contentReference)
+    validateStorageReference(reference, snapshot)
   }
 
   // Check every alias before writing any of them, so a conflicting UUID
@@ -48,14 +48,18 @@ export async function storeToken(
   return reference ?? snapshot.header.token_id
 }
 
-/** Store only a content-addressed snapshot and return its immutable reference. */
-export async function storeTokenByReference(store: TokenStore, token: HdpToken): Promise<string> {
-  const reference = contentAddressedReference(token)
+/** Store only a content-addressed snapshot and return its reference. */
+export async function storeTokenByReference(
+  store: TokenStore,
+  token: HdpToken,
+  hash: 'sha256' | 'sha384' = 'sha256',
+): Promise<string> {
+  const reference = contentAddressedReference(token, hash)
   await storeToken(store, token, reference)
   return reference
 }
 
-/** Resolve either a UUID token_id reference or a SHA-256 content reference. */
+/** Resolve either a UUID token_id reference or a SHA-256 / SHA-384 content reference. */
 export async function resolveToken(store: TokenStore, reference: string): Promise<HdpToken | null> {
   if (typeof reference !== 'string' || reference.length === 0) {
     throw new TokenReferenceIntegrityError('token reference must be a non-empty string')
@@ -71,7 +75,7 @@ export async function resolveToken(store: TokenStore, reference: string): Promis
     token = await readReference(store, reference)
   } else {
     throw new TokenReferenceIntegrityError(
-      'token reference must be a version 4 UUID or sha256 content reference',
+      'token reference must be a version 4 UUID or sha256 / sha384 content reference',
     )
   }
 
@@ -79,7 +83,8 @@ export async function resolveToken(store: TokenStore, reference: string): Promis
 
   const resolved = snapshotToken(token)
   if (isContentAddressedReference(reference)) {
-    const actual = contentAddressedReference(resolved)
+    const hash = reference.startsWith('sha384:') ? 'sha384' : 'sha256'
+    const actual = contentAddressedReference(resolved, hash)
     if (actual !== reference) {
       throw new TokenReferenceIntegrityError(
         `content reference digest mismatch: expected '${reference}', got '${actual}'`,
@@ -120,9 +125,11 @@ async function readReference(store: TokenStore, reference: string): Promise<HdpT
   return null
 }
 
-function validateStorageReference(reference: string, token: HdpToken, expectedContentReference: string): void {
+function validateStorageReference(reference: string, token: HdpToken): void {
   if (isContentAddressedReference(reference)) {
     parseContentAddressedReference(reference)
+    const hash = reference.startsWith('sha384:') ? 'sha384' : 'sha256'
+    const expectedContentReference = contentAddressedReference(token, hash)
     if (reference !== expectedContentReference) {
       throw new TokenReferenceIntegrityError(
         `content reference '${reference}' does not match the token digest '${expectedContentReference}'`,
@@ -142,7 +149,7 @@ function validateStorageReference(reference: string, token: HdpToken, expectedCo
   }
 
   throw new TokenReferenceIntegrityError(
-    'storage reference must be a version 4 UUID or sha256 content reference',
+    'storage reference must be a version 4 UUID or sha256 / sha384 content reference',
   )
 }
 

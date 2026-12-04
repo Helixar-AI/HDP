@@ -20,7 +20,7 @@ describe('record-only session and expiry auditing', () => {
     })
     const result = await verifyToken(token, { publicKey })
     const report = await auditToken(token, { publicKey, sessionId: 'session-DIFFERENT' })
-    expect(result).toEqual({ valid: true })
+    expect(result).toEqual({ valid: true, algorithmClass: 'classical' })
     expect(report.session).toEqual({ status: 'mismatch' })
   })
 
@@ -38,7 +38,7 @@ describe('record-only session and expiry auditing', () => {
     vi.setSystemTime(10_000)
     const result = await verifyToken(token, { publicKey })
     const report = await auditToken(token, { publicKey })
-    expect(result).toEqual({ valid: true })
+    expect(result).toEqual({ valid: true, algorithmClass: 'classical' })
     expect(report.recordingPeriod).toEqual({ status: 'within_period' })
   })
 })

@@ -13,7 +13,7 @@ export interface SupersedingTokenOptions {
   principal?: HdpPrincipal
   /** Issuer-selected lifetime. Omission uses the SDK's 24-hour fallback; HDP defines no protocol default. */
   expiresInMs?: number
-  /** Ed25519 private key for signing the new record. */
+  /** Private key matching the original token's signature algorithm. */
   signingKey: Uint8Array
   /** Key ID for the signature. */
   keyId: string
@@ -40,6 +40,7 @@ export async function issueSupersedingToken(opts: SupersedingTokenOptions): Prom
   const unsigned = new TokenBuilder(sessionId)
     .principal(principal)
     .scope(scope)
+    .alg(original.signature.alg)
     .expiresInMs(opts.expiresInMs ?? 24 * 60 * 60 * 1000)
     .build()
 
@@ -51,7 +52,7 @@ export async function issueSupersedingToken(opts: SupersedingTokenOptions): Prom
     },
   }
 
-  const signature = await signRoot(unsignedWithParent, signingKey, keyId)
+  const signature = await signRoot(unsignedWithParent, signingKey, keyId, original.signature.alg)
   return { ...unsignedWithParent, signature } as SupersedingToken
 }
 

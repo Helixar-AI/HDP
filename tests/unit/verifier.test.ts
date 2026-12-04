@@ -19,7 +19,7 @@ describe('verifyToken', () => {
   it('VALID for a freshly issued token', async () => {
     const { token, publicKey } = await makeToken()
     const result = await verifyToken(token, { publicKey })
-    expect(result).toEqual({ valid: true })
+    expect(result).toEqual({ valid: true, algorithmClass: 'classical' })
   })
 
   it('keeps expiry out of integrity verification', async () => {
@@ -29,7 +29,7 @@ describe('verifyToken', () => {
       publicKey,
     })
     vi.restoreAllMocks()
-    expect(result).toEqual({ valid: true })
+    expect(result).toEqual({ valid: true, algorithmClass: 'classical' })
   })
 
   it('INVALID if root signature tampered', async () => {

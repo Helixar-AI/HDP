@@ -2,7 +2,7 @@
 
 ## The Problem
 
-HDP tokens are Ed25519-signed. Verifiers need the issuer's public key. Deployments without existing PKI infrastructure, such as a CA or certificate chain, need a lightweight pattern for distributing and resolving public keys.
+HDP 0.1 tokens use Ed25519, and HDP 0.2 tokens use registered composite algorithms. Verifiers need the issuer's public key and its registered algorithm. Deployments without existing PKI infrastructure, such as a CA or certificate chain, need a lightweight pattern for distributing and resolving public keys.
 
 ## The `kid` Field
 
@@ -18,7 +18,7 @@ Every HDP token signature includes a `kid` (key ID) field:
 }
 ```
 
-`kid` is an opaque string chosen by the issuer. Verifiers use it to look up the correct public key. This is the only key-resolution primitive HDP requires.
+`kid` is an opaque string chosen by the issuer. Verifiers use it to look up the correct public key. This is the key-resolution primitive HDP requires.
 
 ## Option 1: Pre-provisioned Keys (Recommended for Air-Gapped or Simple Deployments)
 
@@ -55,15 +55,15 @@ if (!result.valid) {
 
 ## Option 2: Well-Known Endpoint (Recommended for Multi-Service Deployments)
 
-Serve public keys at `/.well-known/hdp-keys.json`. Verifiers fetch once at startup and cache. No polling required — keys change only on rotation.
+Serve public keys at `/.well-known/hdp-keys.json`. Verifiers fetch once at startup and cache. No polling is required; keys change only on rotation.
 
 ```typescript
 import { KeyRegistry, auditToken, generateKeyPair, issueToken } from '@helixar_ai/hdp'
 
-// Issuer: publish a well-known document containing the public key
+// Issuer: prepare a well-known document containing the public key
 const issuerRegistry = new KeyRegistry()
-const { privateKey, publicKey: issuerPublicKey } = await generateKeyPair()
-issuerRegistry.register('alice-key-v1', issuerPublicKey)
+const { privateKey, publicKey: issuerPublicKey, alg } = await generateKeyPair('Ed25519')
+issuerRegistry.register('alice-key-v1', issuerPublicKey, alg)
 const doc = issuerRegistry.exportWellKnown()
 
 // Verifier: load the document and audit the token record
@@ -109,6 +109,8 @@ did:key:z6Mk...  →  Ed25519 public key (multibase/multicodec encoded)
 ```
 
 The example shows one DID method's representation only. Setting `principal.id_type` to `did` does not bind the principal identifier to the signing key.
+
+For 0.2 algorithm selection and Ed25519-to-composite rotation, see the [migration guide](./pq-migration.md).
 
 ## Key Rotation
 

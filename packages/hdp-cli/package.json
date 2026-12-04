@@ -1,10 +1,11 @@
 {
   "name": "hdp-validate",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "CLI validator for HDP (Human Delegation Provenance Protocol) tokens",
   "type": "module",
   "bin": {
-    "hdp-validate": "./dist/cli.js"
+    "hdp-validate": "./dist/cli.js",
+    "hdp": "./dist/hdp.js"
   },
   "scripts": {
     "build": "tsup",

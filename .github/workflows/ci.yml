@@ -13,6 +13,26 @@ permissions:
   contents: read
 
 jobs:
+  hdp-core-py:
+    name: Test hdp-core-py (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: pip install -e "packages/hdp-core-py[dev]"
+
+      - name: Run tests
+        run: pytest -q packages/hdp-core-py
+
   test:
     name: Test
     runs-on: ubuntu-latest

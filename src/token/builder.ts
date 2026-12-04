@@ -1,9 +1,12 @@
 import { v4 as uuidv4 } from 'uuid'
+import { ALGORITHMS, type HdpAlg } from '../crypto/algorithms.js'
 import type { HdpPrincipal, HdpScope, UnsignedToken } from '../types/token.js'
 
 export class TokenBuilder {
   private _principal?: HdpPrincipal
   private _scope?: HdpScope
+  private _alg: HdpAlg = 'Ed25519'
+  private _fixed?: { tokenId: string; now: number }
   // SDK fallback for backwards compatibility; HDP itself defines no default lifetime.
   private _expiresInMs = 24 * 60 * 60 * 1000
 
@@ -16,6 +19,17 @@ export class TokenBuilder {
 
   scope(s: HdpScope): this {
     this._scope = s
+    return this
+  }
+
+  alg(alg: HdpAlg): this {
+    this._alg = alg
+    return this
+  }
+
+  /** Supply stable identity and time values for deterministic vector fixtures. */
+  fixed(values: { tokenId: string; now: number }): this {
+    this._fixed = values
     return this
   }
 
@@ -37,18 +51,22 @@ export class TokenBuilder {
     ) {
       throw new Error('scope.max_hops must be a positive safe integer when present')
     }
-    const now = Date.now()
+    const algInfo = ALGORITHMS[this._alg]
+    if (!algInfo) throw new Error(`Unsupported HDP algorithm: ${String(this._alg)}`)
+    const version = algInfo.versions[0]
+    const now = this._fixed?.now ?? Date.now()
+    const tokenId = this._fixed?.tokenId ?? uuidv4()
     if (!Number.isSafeInteger(now + this._expiresInMs)) {
       throw new Error('expires_at exceeds the maximum safe JSON integer')
     }
     return {
-      hdp: '0.1',
+      hdp: version,
       header: {
-        token_id: uuidv4(),
+        token_id: tokenId,
         issued_at: now,
         expires_at: now + this._expiresInMs,
         session_id: this.sessionId,
-        version: '0.1',
+        version,
       },
       principal: this._principal,
       scope: this._scope,

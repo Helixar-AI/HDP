@@ -43,7 +43,7 @@ describe('issueToken', () => {
     })
 
     expect(token.principal.id_type).toBe('x-custom')
-    expect(await verifyToken(token, { publicKey })).toEqual({ valid: true })
+    expect(await verifyToken(token, { publicKey })).toEqual({ valid: true, algorithmClass: 'classical' })
   })
 
   it('rejects a custom id_type ending in a newline before returning a token', async () => {

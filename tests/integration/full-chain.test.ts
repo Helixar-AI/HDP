@@ -60,7 +60,7 @@ describe('Full Delegation Chain: Principal → Orchestrator → Sub-agent → To
       publicKey,
     })
 
-    expect(result).toEqual({ valid: true })
+    expect(result).toEqual({ valid: true, algorithmClass: 'classical' })
   })
 
   it('declines to extend a full chain', async () => {
