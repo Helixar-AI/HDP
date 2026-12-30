@@ -1,0 +1,67 @@
+{
+  "license": "Apache-2.0",
+  "status": "Worked examples of the optional evidence profile in -04 Section 10.16. The HDP SDKs implement Section 5 integrity and do not assess this profile, so no test in this repository runs these cases. If a case and the draft disagree, the draft governs.",
+  "profile": "draft-helixar-hdp-agentic-delegation-04 section 10.16 verifier rule 4",
+  "scope": "Synthetic observations for an externally received v0.2 record, first anchored classically after profile claim and before T. Times are Unix milliseconds.",
+  "record": {
+    "fixture": "tests/vectors/pq/draft-04-example.json",
+    "repository": "https://github.com/Helixar-AI/HDP",
+    "revision": "79160a08963f796862c4401064f8de99f30a1dea",
+    "file_sha256": "b8074139a0a0b5ab0776a748719a55d13a856946a1d2f4d83754d60030c5c128",
+    "version": "0.2",
+    "integrity_policy": "legacy",
+    "archive_id": "archive-1",
+    "anchor_list_version": "list-1",
+    "profile_claim_ms": 1924894800000,
+    "receipt_ms": 1924898400000,
+    "cutoff_ms": 1924905600000
+  },
+  "assumptions": [
+    "Section 5 integrity holds. The original external receipt wrapper survives restoration.",
+    "All anchors are independent, valid and cover the complete record, wrapper and required trust state.",
+    "Anchor classes come from accepted archived trust material. All trust and policy inputs are fixed.",
+    "The examined sets have no other coverage, supplementary anchors or renewals. No periodic renewal is due."
+  ],
+  "anchors": {
+    "C": {"kind": "classical", "time_ms": 1924902000000},
+    "M": {"kind": "post-quantum", "time_ms": 1924905599999},
+    "Q": {"kind": "post-quantum", "time_ms": 1924905600000},
+    "P": {"kind": "post-quantum", "time_ms": 1924905600001},
+    "S": {"kind": "post-quantum", "time_ms": 1924905601000},
+    "L": {"kind": "post-quantum", "time_ms": 1924909200000}
+  },
+  "cases": [
+    {
+      "id": "A", "assessed_ms": 1924912800000, "examined": ["C", "L"],
+      "expected": {"result": "rejected", "reason": "version_02_classical_anchor_not_renewed_by_T", "effective_ms": 1924902000000}
+    },
+    {
+      "id": "B", "assessed_ms": 1924912800000, "examined": ["C", "Q", "L"],
+      "expected": {"result": "accepted", "reason": "anchored_before_T", "effective_ms": 1924902000000}
+    },
+    {
+      "id": "B+1s", "assessed_ms": 1924912800000, "examined": ["C", "S", "L"],
+      "expected": {"result": "rejected", "reason": "version_02_classical_anchor_not_renewed_by_T", "effective_ms": 1924902000000}
+    },
+    {
+      "id": "B-1ms", "assessed_ms": 1924912800000, "examined": ["C", "M", "L"],
+      "expected": {"result": "accepted", "reason": "anchored_before_T", "effective_ms": 1924902000000}
+    },
+    {
+      "id": "B+1ms", "assessed_ms": 1924912800000, "examined": ["C", "P", "L"],
+      "expected": {"result": "rejected", "reason": "version_02_classical_anchor_not_renewed_by_T", "effective_ms": 1924902000000}
+    },
+    {
+      "id": "before", "assessed_ms": 1924905599999, "examined": ["C"],
+      "expected": {"result": "accepted", "reason": "classically_anchored_before_T", "effective_ms": 1924902000000}
+    },
+    {
+      "id": "at_without", "assessed_ms": 1924905600000, "examined": ["C"],
+      "expected": {"result": "rejected", "reason": "version_02_classical_anchor_not_renewed_by_T", "effective_ms": 1924902000000}
+    },
+    {
+      "id": "at_with", "assessed_ms": 1924905600000, "examined": ["C", "Q"],
+      "expected": {"result": "accepted", "reason": "anchored_before_T", "effective_ms": 1924902000000}
+    }
+  ]
+}
